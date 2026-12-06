@@ -10,7 +10,6 @@
 #include <gl\glu.h>
 #include <math.h>
 #include <stdio.h>
-#include "tll.h"                   // Templated linked list
 
 #include "collision.h"
 // General classes
@@ -44,7 +43,6 @@ extern RECT g_rectChild;                          // RECT structure for child wi
 extern RECT screen;
 extern PAINTSTRUCT ps;
 extern char AppDirectory[MAX_PATH];               // This application's directory
-extern GLfloat ApplicationStartTime;              // Start time required for spline timing
 extern HDC g_hDC;                                 // Global DC handle (needed to get g_hRC)
 extern HGLRC g_hRC;                               // Global RC handle (one per application)
 extern HBRUSH hBrush;                             // Global Brush object

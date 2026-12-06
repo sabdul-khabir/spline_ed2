@@ -17,7 +17,7 @@ void splResetChildStruct(void)
 			g_child[i].hWnd    = 0;
 			g_child[i].iType   = 0;
 	}
-	
+
 	g_iNumChild = 0;
 }
 void splFreeChild(CHILD* pChild)
@@ -31,7 +31,7 @@ void splFreeChild(CHILD* pChild)
 }
 //elements in the child structure point to specific
 //windows,
-//Because we return pointers to the structure now, the 
+//Because we return pointers to the structure now, the
 //elements cannot be shifted around the array anymore.
 CHILD* splGetInactiveChild(void)
 {
@@ -55,7 +55,7 @@ CHILD* splMatchChildHandle(HWND hMatch)
 	return NULL;
 }
 //
-char* splWinNames[]={"3D","Front","Top","Left"};
+const char* splWinNames[]={"3D","Front","Top","Left"};
 LRESULT CALLBACK ChildWndProc(HWND hWnd, UINT uMessage, WPARAM wParam, LPARAM lParam);
 
 //
@@ -71,16 +71,16 @@ CHILD* splCreateNewChild(int iType)
 
 
 hChild = CreateMDIWindow(
-    g_szChildClassName,	// pointer to registered child class name 
-    splWinNames[iType-1],	// pointer to window name 
-    WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW,	// window style 
-    CW_USEDEFAULT,	// horizontal position of window 
-    CW_USEDEFAULT,	// vertical position of window 
-    CW_USEDEFAULT,	// width of window 
-    CW_USEDEFAULT,	// height of window 
-    g_hMDIClient,	// handle to parent window (MDI client) 
-    g_hInst,	// handle to application instance 
-    (LPARAM)p_child 	// application-defined value 
+    g_szChildClassName,	// pointer to registered child class name
+    splWinNames[iType-1],	// pointer to window name
+    WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW,	// window style
+    CW_USEDEFAULT,	// horizontal position of window
+    CW_USEDEFAULT,	// vertical position of window
+    CW_USEDEFAULT,	// width of window
+    CW_USEDEFAULT,	// height of window
+    g_hMDIClient,	// handle to parent window (MDI client)
+    g_hInst,	// handle to application instance
+    (LPARAM)p_child 	// application-defined value
    );
 
                     if(!hChild)
@@ -96,13 +96,13 @@ hChild = CreateMDIWindow(
                     p_child->hWnd = hChild;         // Set child windows handle (SET IN WM_CREATE)
                     p_child->hDC = GetDC(hChild);   // Set child windows device context
 					p_child->Zoom = 7.0f;
-					
+
 					if(NULL == p_child->hDC)
 					{
 						TRACE("COULD NOT GET CHILD DC");
 						return NULL;
 					}
-					
+
 
                     PIXELFORMATDESCRIPTOR pfd;
                     ZeroMemory(&pfd, sizeof(pfd));
@@ -125,7 +125,7 @@ hChild = CreateMDIWindow(
 			g_iNumChild++;
 					ShowWindow(p_child->hWnd,SW_SHOW);
 	return p_child;
-          
+
 }
 //
 LRESULT CALLBACK ChildWndProc(HWND hWnd, UINT uMessage, WPARAM wParam, LPARAM lParam);
@@ -136,7 +136,7 @@ BOOL splRegisterGLChildren(HINSTANCE hInst)
     // Create an OpenGL compatible window class
     wc.cbSize = sizeof(WNDCLASSEX);
     wc.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC | CS_DBLCLKS;
-    wc.lpfnWndProc = (WNDPROC)ChildWndProc;
+    wc.lpfnWndProc = ChildWndProc;
     wc.cbClsExtra = 0;
     wc.cbWndExtra = 0;
     wc.hInstance = hInst;
@@ -145,7 +145,8 @@ BOOL splRegisterGLChildren(HINSTANCE hInst)
     wc.hbrBackground = (HBRUSH)(COLOR_3DSHADOW+1);	// Background color (Only seen if OGL fails)
     wc.lpszMenuName = NULL;
     wc.lpszClassName = g_szChildClassName;
-    wc.hIconSm = LoadIcon(hInst, MAKEINTRESOURCE(IDI_ICON_INFO));
+    wc.hIconSm = (HICON)LoadImage(hInst, MAKEINTRESOURCE(IDI_ICON_INFO), IMAGE_ICON,
+                                  GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
 
     if(!RegisterClassEx(&wc))
     {
@@ -190,11 +191,11 @@ LPCREATESTRUCT lpcs ;
         break;
 
 		case WM_KEYDOWN:
-			key[wParam] = TRUE;
+			key[wParam & 0xFF] = true;	//virtual-key codes are below 256
         break;
 
 		case WM_KEYUP:
-			key[wParam] = FALSE;
+			key[wParam & 0xFF] = false;
         break;
 
         case WM_LBUTTONDOWN:
@@ -215,7 +216,7 @@ LPCREATESTRUCT lpcs ;
         case WM_RBUTTONUP:
 			if(p_child)
 				p_child->RightMouseUp();
-			
+
         break;
 
         case WM_PAINT:
@@ -231,7 +232,7 @@ LPCREATESTRUCT lpcs ;
 
         case WM_MOUSEMOVE:
         {
-			if(p_child)			
+			if(p_child)
 				p_child->MouseMove(lParam);
         }
         break;
@@ -250,7 +251,7 @@ LPCREATESTRUCT lpcs ;
         break;
 
         case WM_MDIACTIVATE:
-        {	
+        {
             HMENU hMenu, hFileMenu;
             UINT uEnableFlag;
 
@@ -281,7 +282,7 @@ LPCREATESTRUCT lpcs ;
             hFileMenu = GetSubMenu(hMenu, 1);
             //EnableMenuItem(hFileMenu, ID_DELETEPATH, MF_BYCOMMAND | uEnableFlag);
             DrawMenuBar(g_hMainWindow);//[SAK] I think this is the only necessary line now
-			
+
         }
         break;
     }

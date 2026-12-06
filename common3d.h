@@ -9,10 +9,11 @@
 //#include <vector.h>
 #include <windows.h>
 #include <math.h>
+#include <string.h>
 #include <gl\gl.h>										// Header File For The OpenGL32 Library
 #include <gl\glu.h>										// Header File For The GLu32 Library
-//#include <gl\glaux.h>
-//using namespace std;
+#include <memory>
+#include <vector>
 
 //#define SCREEN_WIDTH 800								// We want our screen width 800 pixels
 //#define SCREEN_HEIGHT 600								// We want our screen height 600 pixels
@@ -78,51 +79,39 @@ struct t3DObject
 	int  materialID;			// The texture ID to use, which is the index into our texture array
 	bool bHasTexture;			// [sak] true if texture coordinates in the file //This is TRUE if there is a texture map for this object
 	char strName[255];			// The name of the object
-	CVector3  *pVerts;			// The object's vertices
-	CVector3  *pNormals;		// The object's normals
-	CVector2  *pTexVerts;		// The texture's UV coordinates
-	tFace *pFaces;				// The faces information of the object
+	// The arrays below are owned by the object and freed with it. Objects can be
+	// moved (e.g. when the containing std::vector grows) but not copied.
+	std::unique_ptr<CVector3[]>  pVerts;		// The object's vertices
+	std::unique_ptr<CVector3[]>  pNormals;		// The object's normals
+	std::unique_ptr<CVector2[]>  pTexVerts;		// The texture's UV coordinates
+	std::unique_ptr<tFace[]> pFaces;			// The faces information of the object
    t3DObject(){
    	numOfVerts = numOfFaces = numTexVertex = 0;
       bHasTexture = false;
-      pVerts = pNormals = NULL;
-      pTexVerts = NULL;
-      pFaces = NULL;
-      strcpy(strName,"DefaultObjectName");
+      strcpy_s(strName,"DefaultObjectName");
 	  materialID = -1;
-   }
-   ~t3DObject()
-   {
-	   //[SAK] I think 'delete' with NULL pointer is OK, but just to be safe...
-	if(pVerts)
-		delete pVerts;
-	if(pNormals)
-		delete pNormals;
-	if(pTexVerts)
-		delete pTexVerts;
-	if(pFaces)
-		delete pFaces;
    }
 };
 #define T3D_MAX_TEXTURES 64	//max textures per model
-#include "qvector.h"
 // This holds our model information.  This should also turn into a robust class.
 // We use STL's (Standard Template Library) vector class to ease our link list burdens. :)
-struct t3DModel 
+struct t3DModel
 {
 	DWORD Id;							//[SAK] for linked list
-	struct t3DModel* next;				//[SAK] for linked list 
+	struct t3DModel* next;				//[SAK] for linked list
 	//[SAK] Below counter are redundant but too much trouble to take out of the code
 	int numOfObjects;					// The number of objects in the model
 	int numOfMaterials;					// The number of materials for the model
-	qvector<tMaterialInfo> pMaterials;	// The list of material information (Textures and colors)
-	qvector<t3DObject> pObject;			// The object list for our model
+	std::vector<tMaterialInfo> pMaterials;	// The list of material information (Textures and colors)
+	std::vector<t3DObject> pObject;			// The object list for our model
 	char strName[255];					// [SAK] Model file name
 	CVector3 translate,rotate,scale;	// [SAK] Simple orientation
 	bool bLit;							// [SAK] use GL_LIGHTING
 	bool bWireFrame;					// [SAK] draw lines only
 	GLuint Textures[T3D_MAX_TEXTURES];///OpenGL texture names
-   t3DModel(){numOfObjects = numOfMaterials = 0;memset(Textures,0,T3D_MAX_TEXTURES*sizeof(GLuint));}
+   t3DModel(){Id = 0;next = NULL;numOfObjects = numOfMaterials = 0;strName[0] = '\0';bLit = true;bWireFrame = false;memset(Textures,0,T3D_MAX_TEXTURES*sizeof(GLuint));}
+   t3DModel(const t3DModel&) = delete;
+   t3DModel& operator=(const t3DModel&) = delete;
    ~t3DModel()
    {
 	   int i;

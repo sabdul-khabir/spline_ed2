@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;rh</Extensions>
+    </Filter>
+    <Filter Include="Resource Files">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;bmp</Extensions>
+    </Filter>
+    <Filter Include="Runtime Data">
+      <UniqueIdentifier>{2B7C4E9D-61A0-4F3B-9D5E-8C1A7F02B6D4}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="3ds.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="a_timer.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="bspline.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="camera.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="collision.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="filevec.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="glFont.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="HERRORS.CPP"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="imageload.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="light.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="math.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="matrix.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="Obj.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="object.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="polygon.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="quat.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="splchild.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="splcvector.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="spldialogs.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="splgeneral.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="splGLWindows.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="spline_ed2.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="splOGL.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="texture.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="vector.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="vertex.cpp"><Filter>Source Files</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="3ds.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="a_timer.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="bspline.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="camera.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="COBJLIST.H"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="collision.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="common3d.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="filevec.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="glfont.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="HERRORS.H"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="imageload.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="light.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="matrix.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="Obj.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="object.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="polygon.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="quat.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="resource.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="resource.rh"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="sglobals.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="smath.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="spl_types.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="splchild.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="splcvector.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="spldialogs.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="splgeneral.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="splGLWindows.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="spline_ed.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="splOGL.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="splPropList.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="splSplineList.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="texture.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="vector.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="vertex.h"><Filter>Header Files</Filter></ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Script1.rc"><Filter>Resource Files</Filter></ResourceCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="childicon.ico"><Filter>Resource Files</Filter></Image>
+    <Image Include="icon.ico"><Filter>Resource Files</Filter></Image>
+    <Image Include="toolbar1.bmp"><Filter>Resource Files</Filter></Image>
+  </ItemGroup>
+  <ItemGroup>
+    <CopyFileToFolders Include="assets\box.obj"><Filter>Runtime Data</Filter></CopyFileToFolders>
+    <CopyFileToFolders Include="assets\dome.obj"><Filter>Runtime Data</Filter></CopyFileToFolders>
+    <CopyFileToFolders Include="assets\fire.tga"><Filter>Runtime Data</Filter></CopyFileToFolders>
+    <CopyFileToFolders Include="assets\halo.tga"><Filter>Runtime Data</Filter></CopyFileToFolders>
+    <CopyFileToFolders Include="assets\roman.glf"><Filter>Runtime Data</Filter></CopyFileToFolders>
+    <CopyFileToFolders Include="assets\sky.PNG"><Filter>Runtime Data</Filter></CopyFileToFolders>
+    <CopyFileToFolders Include="assets\tile.tga"><Filter>Runtime Data</Filter></CopyFileToFolders>
+    <CopyFileToFolders Include="sky.bmp"><Filter>Runtime Data</Filter></CopyFileToFolders>
+    <CopyFileToFolders Include="geoball4.3ds"><Filter>Runtime Data</Filter></CopyFileToFolders>
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="ReadMe.txt" />
+  </ItemGroup>
+</Project>

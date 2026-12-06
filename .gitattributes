@@ -1,0 +1,13 @@
+# Windows/Visual Studio project: text files are checked out with CRLF
+* text=auto eol=crlf
+
+# Binary assets
+*.tga binary
+*.bmp binary
+*.png binary
+*.PNG binary
+*.ico binary
+*.3ds binary
+*.glf binary
+*.exe binary
+*.zip binary

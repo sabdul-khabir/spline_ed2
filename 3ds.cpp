@@ -14,6 +14,7 @@
 //***********************************************************************//
 
 //#include "main.h"
+#include <share.h>	//_fsopen sharing modes
 //#include "mmgr.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +22,32 @@
 //#include "qvector.h"
 #include "splcvector.h"
 #include "3ds.h"
+
+// Reads past 'count' bytes of chunk data we do not use; returns the bytes consumed.
+static unsigned int SkipData(FILE* fp, unsigned int count)
+{
+	static unsigned char scratch[16384];
+	unsigned int total = 0;
+	while (total < count)
+	{
+		size_t want = count - total;
+		if (want > sizeof(scratch)) want = sizeof(scratch);
+		size_t got = fread(scratch, 1, want, fp);
+		total += (unsigned int)got;
+		if (got != want) break;
+	}
+	return total;
+}
+
+// Reads the first 'size' bytes of the next 'count' into 'dest' and skips the rest,
+// so a chunk larger than expected cannot overrun the destination.
+static unsigned int ReadBounded(FILE* fp, void* dest, unsigned int size, unsigned int count)
+{
+	unsigned int n = (count < size) ? count : size;
+	unsigned int got = (unsigned int)fread(dest, 1, n, fp);
+	if (got < n) return got;
+	return got + SkipData(fp, count - n);
+}
 
 // This file handles all of the code needed to load a .3DS file.
 // Basically, how it works is, you load a chunk, then you check
@@ -48,17 +75,17 @@ CLoad3DS::CLoad3DS()
 /////
 ///////////////////////////////// IMPORT 3DS \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\*
 
-bool CLoad3DS::Import3DS(t3DModel *pModel, char *strFileName)
+bool CLoad3DS::Import3DS(t3DModel *pModel, const char *strFileName)
 {
 	char strMessage[255] = {0};
 
 	// Open the 3DS file
-	m_FilePointer = fopen(strFileName, "rb");
+	m_FilePointer = _fsopen(strFileName, "rb", _SH_DENYNO);
 
 	// Make sure we have a valid file pointer (we found the file)
-	if(!m_FilePointer) 
+	if(!m_FilePointer)
 	{
-		sprintf(strMessage, "Unable to find the file: %s!", strFileName);
+		sprintf_s(strMessage, "Unable to find the file: %s!", strFileName);
 		MessageBox(NULL, strMessage, "Error", MB_OK);
 		return false;
 	}
@@ -73,7 +100,7 @@ bool CLoad3DS::Import3DS(t3DModel *pModel, char *strFileName)
 	// Make sure this is a 3DS file
 	if (m_CurrentChunk->ID != PRIMARY)
 	{
-		sprintf(strMessage, "Unable to load PRIMARY chuck from file: %s!", strFileName);
+		sprintf_s(strMessage, "Unable to load PRIMARY chuck from file: %s!", strFileName);
 		MessageBox(NULL, strMessage, "Error", MB_OK);
 		return false;
 	}
@@ -119,16 +146,14 @@ if(NULL!=m_FilePointer)
 
 void CLoad3DS::ProcessNextChunk(t3DModel *pModel, tChunk *pPreviousChunk)
 {
-	t3DObject newObject;// = {0};					// This is used to add to our object list
 	tMaterialInfo newTexture = {0};				// This is used to add to our material list
 	unsigned int version = 0;					// This will hold the file version
-	int buffer[50000] = {0};					// This is used to read past unwanted data
 
-	m_CurrentChunk = new tChunk;				// Allocate a new chunk				
+	m_CurrentChunk = new tChunk;				// Allocate a new chunk
 
 	// Below we check our chunk ID each time we read a new chunk.  Then, if
 	// we want to extract the information from that chunk, we do so.
-	// If we don't want a chunk, we just read past it.  
+	// If we don't want a chunk, we just read past it.
 
 	// Continue to read the sub chunks until we have reached the length.
 	// After we read ANYTHING we add the bytes read to the chunk and then check
@@ -142,13 +167,13 @@ void CLoad3DS::ProcessNextChunk(t3DModel *pModel, tChunk *pPreviousChunk)
 		switch (m_CurrentChunk->ID)
 		{
 		case VERSION:							// This holds the version of the file
-			
+
 			// This chunk has an unsigned short that holds the file version.
 			// Since there might be new additions to the 3DS file format in 4.0,
 			// we give a warning to that problem.
 
 			// Read the file version and add the bytes read to our bytesRead variable
-			m_CurrentChunk->bytesRead += fread(&version, 1, m_CurrentChunk->length - m_CurrentChunk->bytesRead, m_FilePointer);
+			m_CurrentChunk->bytesRead += ReadBounded(m_FilePointer, &version, sizeof(version), m_CurrentChunk->length - m_CurrentChunk->bytesRead);
 
 			// If the file version is over 3, give a warning that there could be a problem
 			if (version > 0x03)
@@ -156,7 +181,7 @@ void CLoad3DS::ProcessNextChunk(t3DModel *pModel, tChunk *pPreviousChunk)
 			break;
 
 		case OBJECTINFO:						// This holds the version of the mesh
-			
+
 			// This chunk holds the version of the mesh.  It is also the head of the MATERIAL
 			// and OBJECT chunks.  From here on we start reading in the material and object info.
 
@@ -164,7 +189,7 @@ void CLoad3DS::ProcessNextChunk(t3DModel *pModel, tChunk *pPreviousChunk)
 			ReadChunk(m_TempChunk);
 
 			// Get the version of the mesh
-			m_TempChunk->bytesRead += fread(&version, 1, m_TempChunk->length - m_TempChunk->bytesRead, m_FilePointer);
+			m_TempChunk->bytesRead += ReadBounded(m_FilePointer, &version, sizeof(version), m_TempChunk->length - m_TempChunk->bytesRead);
 
 			// Increase the bytesRead by the bytes read from the last chunk
 			m_CurrentChunk->bytesRead += m_TempChunk->bytesRead;
@@ -183,7 +208,7 @@ void CLoad3DS::ProcessNextChunk(t3DModel *pModel, tChunk *pPreviousChunk)
 			// Add a empty texture structure to our texture list.
 			// If you are unfamiliar with STL's "vector" class, all push_back()
 			// does is add a new node onto the list.  I used the vector class
-			// so I didn't need to write my own link list functions.  
+			// so I didn't need to write my own link list functions.
 			pModel->pMaterials.push_back(newTexture);
 
 			// Proceed to the material loading function
@@ -191,22 +216,23 @@ void CLoad3DS::ProcessNextChunk(t3DModel *pModel, tChunk *pPreviousChunk)
 			break;
 
 		case OBJECT:							// This holds the name of the object being read
-				
+
 			// This chunk is the header for the object info chunks.  It also
 			// holds the name of the object.
 
 			// Increase the object count
 			pModel->numOfObjects++;
-		
+
 			// Add a new tObject node to our list of objects (like a link list)
-			pModel->pObject.push_back(newObject);
+			pModel->pObject.emplace_back();
 
 			// Initialize the object and all it's data members
-			memset(&(pModel->pObject[pModel->numOfObjects - 1]), 0, sizeof(t3DObject));
+			pModel->pObject[pModel->numOfObjects - 1].materialID = 0;
+			pModel->pObject[pModel->numOfObjects - 1].strName[0] = '\0';
 
 			// Get the name of the object and store it, then add the read bytes to our byte counter.
 			m_CurrentChunk->bytesRead += GetString(pModel->pObject[pModel->numOfObjects - 1].strName);
-			
+
 			// Now proceed to read in the rest of the object information
 			ProcessNextObjectChunk(pModel, &(pModel->pObject[pModel->numOfObjects - 1]), m_CurrentChunk);
 			break;
@@ -220,14 +246,14 @@ void CLoad3DS::ProcessNextChunk(t3DModel *pModel, tChunk *pPreviousChunk)
 			//ProcessNextKeyFrameChunk(pModel, m_CurrentChunk);
 
 			// Read past this chunk and add the bytes read to the byte counter
-			m_CurrentChunk->bytesRead += fread(buffer, 1, m_CurrentChunk->length - m_CurrentChunk->bytesRead, m_FilePointer);
+			m_CurrentChunk->bytesRead += SkipData(m_FilePointer, m_CurrentChunk->length - m_CurrentChunk->bytesRead);
 			break;
 
-		default: 
-			
+		default:
+
 			// If we didn't care about a chunk, then we get here.  We still need
 			// to read past the unknown or ignored chunk and add the bytes read to the byte counter.
-			m_CurrentChunk->bytesRead += fread(buffer, 1, m_CurrentChunk->length - m_CurrentChunk->bytesRead, m_FilePointer);
+			m_CurrentChunk->bytesRead += SkipData(m_FilePointer, m_CurrentChunk->length - m_CurrentChunk->bytesRead);
 			break;
 		}
 
@@ -249,7 +275,6 @@ void CLoad3DS::ProcessNextChunk(t3DModel *pModel, tChunk *pPreviousChunk)
 
 void CLoad3DS::ProcessNextObjectChunk(t3DModel *pModel, t3DObject *pObject, tChunk *pPreviousChunk)
 {
-	int buffer[50000] = {0};					// This is used to read past unwanted data
 
 	// Allocate a new chunk to work with
 	m_CurrentChunk = new tChunk;
@@ -264,7 +289,7 @@ void CLoad3DS::ProcessNextObjectChunk(t3DModel *pModel, t3DObject *pObject, tChu
 		switch (m_CurrentChunk->ID)
 		{
 		case OBJECT_MESH:					// This lets us know that we are reading a new object
-		
+
 			// We found a new object, so let's read in it's info using recursion
 			ProcessNextObjectChunk(pModel, pObject, m_CurrentChunk);
 			break;
@@ -278,16 +303,16 @@ void CLoad3DS::ProcessNextObjectChunk(t3DModel *pModel, t3DObject *pObject, tChu
 			break;
 
 		case OBJECT_MATERIAL:				// This holds the material name that the object has
-			
+
 			// This chunk holds the name of the material that the object has assigned to it.
 			// This could either be just a color or a texture map.  This chunk also holds
 			// the faces that the texture is assigned to (In the case that there is multiple
 			// textures assigned to one object, or it just has a texture on a part of the object.
-			// Since most of my game objects just have the texture around the whole object, and 
+			// Since most of my game objects just have the texture around the whole object, and
 			// they aren't multitextured, I just want the material name.
 
 			// We now will read the name of the material assigned to this object
-			ReadObjectMaterial(pModel, pObject, m_CurrentChunk);			
+			ReadObjectMaterial(pModel, pObject, m_CurrentChunk);
 			break;
 
 		case OBJECT_UV:						// This holds the UV texture coordinates for the object
@@ -296,10 +321,10 @@ void CLoad3DS::ProcessNextObjectChunk(t3DModel *pModel, t3DObject *pObject, tChu
 			ReadUVCoordinates(pObject, m_CurrentChunk);
 			break;
 
-		default:  
+		default:
 
 			// Read past the ignored or unknown chunks
-			m_CurrentChunk->bytesRead += fread(buffer, 1, m_CurrentChunk->length - m_CurrentChunk->bytesRead, m_FilePointer);
+			m_CurrentChunk->bytesRead += SkipData(m_FilePointer, m_CurrentChunk->length - m_CurrentChunk->bytesRead);
 			break;
 		}
 
@@ -321,7 +346,6 @@ void CLoad3DS::ProcessNextObjectChunk(t3DModel *pModel, t3DObject *pObject, tChu
 
 void CLoad3DS::ProcessNextMaterialChunk(t3DModel *pModel, tChunk *pPreviousChunk)
 {
-	int buffer[50000] = {0};					// This is used to read past unwanted data
 
 	// Allocate a new chunk to work with
 	m_CurrentChunk = new tChunk;
@@ -336,17 +360,17 @@ void CLoad3DS::ProcessNextMaterialChunk(t3DModel *pModel, tChunk *pPreviousChunk
 		switch (m_CurrentChunk->ID)
 		{
 		case MATNAME:							// This chunk holds the name of the material
-			
+
 			// Here we read in the material name
-			m_CurrentChunk->bytesRead += fread(pModel->pMaterials[pModel->numOfMaterials - 1].strName, 1, m_CurrentChunk->length - m_CurrentChunk->bytesRead, m_FilePointer);
+			m_CurrentChunk->bytesRead += ReadBounded(m_FilePointer, pModel->pMaterials[pModel->numOfMaterials - 1].strName, sizeof(tMaterialInfo::strName) - 1, m_CurrentChunk->length - m_CurrentChunk->bytesRead);
 			break;
 
 		case MATDIFFUSE:						// This holds the R G B color of our object
 			ReadColorChunk(&(pModel->pMaterials[pModel->numOfMaterials - 1]), m_CurrentChunk);
 			break;
-		
+
 		case MATMAP:							// This is the header for the texture info
-			
+
 			// Proceed to read in the material information
 			ProcessNextMaterialChunk(pModel, m_CurrentChunk);
 			break;
@@ -354,13 +378,13 @@ void CLoad3DS::ProcessNextMaterialChunk(t3DModel *pModel, tChunk *pPreviousChunk
 		case MATMAPFILE:						// This stores the file name of the material
 
 			// Here we read in the material's file name
-			m_CurrentChunk->bytesRead += fread(pModel->pMaterials[pModel->numOfMaterials - 1].strFile, 1, m_CurrentChunk->length - m_CurrentChunk->bytesRead, m_FilePointer);
+			m_CurrentChunk->bytesRead += ReadBounded(m_FilePointer, pModel->pMaterials[pModel->numOfMaterials - 1].strFile, sizeof(tMaterialInfo::strFile) - 1, m_CurrentChunk->length - m_CurrentChunk->bytesRead);
 			break;
-		
-		default:  
+
+		default:
 
 			// Read past the ignored or unknown chunks
-			m_CurrentChunk->bytesRead += fread(buffer, 1, m_CurrentChunk->length - m_CurrentChunk->bytesRead, m_FilePointer);
+			m_CurrentChunk->bytesRead += SkipData(m_FilePointer, m_CurrentChunk->length - m_CurrentChunk->bytesRead);
 			break;
 		}
 
@@ -383,15 +407,15 @@ void CLoad3DS::ReadChunk(tChunk *pChunk)
 {
 	// This reads the chunk ID which is 2 bytes.
 	// The chunk ID is like OBJECT or MATERIAL.  It tells what data is
-	// able to be read in within the chunks section.  
+	// able to be read in within the chunks section.
 	//pChunk->bytesRead = fread(&pChunk->ID, 2, 1, m_FilePointer);//[sak] 1,2 ro 2,1
 	//Nah can't do above, fread returns items read, which would always be 1.
 	//This class is set up so fread returns number of bytes read
-pChunk->bytesRead = fread(&pChunk->ID, 1, 2, m_FilePointer);
+pChunk->bytesRead = (unsigned int)fread(&pChunk->ID, 1, 2, m_FilePointer);
 	// Then, we read the length of the chunk which is 4 bytes.
 	// This is how we know how much to read in, or read past.
 	//pChunk->bytesRead += fread(&pChunk->length, 4, 1, m_FilePointer);//sak 1,4 to 4,1
-pChunk->bytesRead += fread(&pChunk->length, 1, 4, m_FilePointer);
+pChunk->bytesRead += (unsigned int)fread(&pChunk->length, 1, 4, m_FilePointer);
 }
 
 ///////////////////////////////// GET STRING \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\*
@@ -415,7 +439,7 @@ int CLoad3DS::GetString(char *pBuffer)
 	}
 
 	// Return the string length, which is how many bytes we read in (including the NULL)
-	return strlen(pBuffer) + 1;
+	return (int)strlen(pBuffer) + 1;
 }
 
 
@@ -431,7 +455,7 @@ void CLoad3DS::ReadColorChunk(tMaterialInfo *pMaterial, tChunk *pChunk)
 	ReadChunk(m_TempChunk);
 
 	// Read in the R G B color (3 bytes - 0 through 255)
-	m_TempChunk->bytesRead += fread(pMaterial->color, 1, m_TempChunk->length - m_TempChunk->bytesRead, m_FilePointer);
+	m_TempChunk->bytesRead += ReadBounded(m_FilePointer, pMaterial->color, sizeof(pMaterial->color), m_TempChunk->length - m_TempChunk->bytesRead);
 
 	// Add the bytes read to our chunk
 	pChunk->bytesRead += m_TempChunk->bytesRead;
@@ -454,11 +478,11 @@ void CLoad3DS::ReadVertexIndices(t3DObject *pObject, tChunk *pPreviousChunk)
 	// a visibility flag for 3D Studio Max that doesn't mean anything to us.
 
 	// Read in the number of faces that are in this object (int)
-	pPreviousChunk->bytesRead += fread(&pObject->numOfFaces, 1, 2, m_FilePointer);
+	pPreviousChunk->bytesRead += (unsigned int)fread(&pObject->numOfFaces, 1, 2, m_FilePointer);
 
 	// Alloc enough memory for the faces and initialize the structure
-	pObject->pFaces = new tFace [pObject->numOfFaces];
-	memset(pObject->pFaces, 0, sizeof(tFace) * pObject->numOfFaces);
+	pObject->pFaces.reset(new tFace [pObject->numOfFaces]);
+	memset(pObject->pFaces.get(), 0, sizeof(tFace) * pObject->numOfFaces);
 
 	// Go through all of the faces in this object
 	for(int i = 0; i < pObject->numOfFaces; i++)
@@ -467,8 +491,8 @@ void CLoad3DS::ReadVertexIndices(t3DObject *pObject, tChunk *pPreviousChunk)
 		// The fourth value is a visibility flag for 3D Studio Max, we don't care about this.
 		for(int j = 0; j < 4; j++)
 		{
-			// Read the first vertice index for the current face 
-			pPreviousChunk->bytesRead += fread(&index, 1, sizeof(index), m_FilePointer);
+			// Read the first vertice index for the current face
+			pPreviousChunk->bytesRead += (unsigned int)fread(&index, 1, sizeof(index), m_FilePointer);
 
 			if(j < 3)
 			{
@@ -493,13 +517,13 @@ void CLoad3DS::ReadUVCoordinates(t3DObject *pObject, tChunk *pPreviousChunk)
 	// read in the amount there are, then read them in.
 
 	// Read in the number of UV coordinates there are (int)
-	pPreviousChunk->bytesRead += fread(&pObject->numTexVertex, 1, 2, m_FilePointer);
+	pPreviousChunk->bytesRead += (unsigned int)fread(&pObject->numTexVertex, 1, 2, m_FilePointer);
 
 	// Allocate memory to hold the UV coordinates
-	pObject->pTexVerts = new CVector2 [pObject->numTexVertex];
+	pObject->pTexVerts.reset(new CVector2 [pObject->numTexVertex]);
 
 	// Read in the texture coodinates (an array 2 float)
-	pPreviousChunk->bytesRead += fread(pObject->pTexVerts, 1, pPreviousChunk->length - pPreviousChunk->bytesRead, m_FilePointer);
+	pPreviousChunk->bytesRead += ReadBounded(m_FilePointer, pObject->pTexVerts.get(), sizeof(CVector2) * pObject->numTexVertex, pPreviousChunk->length - pPreviousChunk->bytesRead);
 }
 
 
@@ -516,14 +540,14 @@ void CLoad3DS::ReadVertices(t3DObject *pObject, tChunk *pPreviousChunk)
 	// we then fread() them into our vertice array.
 
 	// Read in the number of vertices (int)
-	pPreviousChunk->bytesRead += fread(&(pObject->numOfVerts), 1, 2, m_FilePointer);
+	pPreviousChunk->bytesRead += (unsigned int)fread(&(pObject->numOfVerts), 1, 2, m_FilePointer);
 
 	// Allocate the memory for the verts and initialize the structure
-	pObject->pVerts = new CVector3 [pObject->numOfVerts];
-	memset(pObject->pVerts, 0, sizeof(CVector3) * pObject->numOfVerts);
+	pObject->pVerts.reset(new CVector3 [pObject->numOfVerts]);
+	memset(pObject->pVerts.get(), 0, sizeof(CVector3) * pObject->numOfVerts);
 
 	// Read in the array of vertices (an array of 3 floats)
-	pPreviousChunk->bytesRead += fread(pObject->pVerts, 1, pPreviousChunk->length - pPreviousChunk->bytesRead, m_FilePointer);
+	pPreviousChunk->bytesRead += ReadBounded(m_FilePointer, pObject->pVerts.get(), sizeof(CVector3) * pObject->numOfVerts, pPreviousChunk->length - pPreviousChunk->bytesRead);
 
 	// Now we should have all of the vertices read in.  Because 3D Studio Max
 	// Models with the Z-Axis pointing up (strange and ugly I know!), we need
@@ -541,7 +565,7 @@ void CLoad3DS::ReadVertices(t3DObject *pObject, tChunk *pPreviousChunk)
 		// Set the Y value to the Z value
 		pObject->pVerts[i].y = pObject->pVerts[i].z;
 
-		// Set the Z value to the Y value, 
+		// Set the Z value to the Y value,
 		// but negative Z because 3D Studio max does the opposite.
 		pObject->pVerts[i].z = -fTempY;
 	}
@@ -557,7 +581,6 @@ void CLoad3DS::ReadVertices(t3DObject *pObject, tChunk *pPreviousChunk)
 void CLoad3DS::ReadObjectMaterial(t3DModel *pModel, t3DObject *pObject, tChunk *pPreviousChunk)
 {
 	char strMaterial[255] = {0};			// This is used to hold the objects material name
-	int buffer[50000] = {0};				// This is used to read past unwanted data
 
 	// *What is a material?*  - A material is either the color or the texture map of the object.
 	// It can also hold other information like the brightness, shine, etc... Stuff we don't
@@ -589,7 +612,7 @@ void CLoad3DS::ReadObjectMaterial(t3DModel *pModel, t3DObject *pObject, tChunk *
 
 				// Set the object's flag to say it has a texture map to bind.
 				pObject->bHasTexture = true;
-			}	
+			}
 			break;
 		}
 		else
@@ -601,10 +624,10 @@ void CLoad3DS::ReadObjectMaterial(t3DModel *pModel, t3DObject *pObject, tChunk *
 
 	// Read past the rest of the chunk since we don't care about shared vertices
 	// You will notice we subtract the bytes already read in this chunk from the total length.
-	pPreviousChunk->bytesRead += fread(buffer, 1, pPreviousChunk->length - pPreviousChunk->bytesRead, m_FilePointer);
-}			
+	pPreviousChunk->bytesRead += SkipData(m_FilePointer, pPreviousChunk->length - pPreviousChunk->bytesRead);
+}
 /*
-// *Note* 
+// *Note*
 //
 // Below are some math functions for calculating vertex normals.  We want vertex normals
 // because it makes the lighting look really smooth and life like.  You probably already
@@ -632,7 +655,7 @@ CVector3 Vector(CVector3 vPoint1, CVector3 vPoint2)
 CVector3 AddVector(CVector3 vVector1, CVector3 vVector2)
 {
 	CVector3 vResult;							// The variable to hold the resultant vector
-	
+
 	vResult.x = vVector2.x + vVector1.x;		// Add Vector1 and Vector2 x's
 	vResult.y = vVector2.y + vVector1.y;		// Add Vector1 and Vector2 y's
 	vResult.z = vVector2.z + vVector1.z;		// Add Vector1 and Vector2 z's
@@ -644,7 +667,7 @@ CVector3 AddVector(CVector3 vVector1, CVector3 vVector2)
 CVector3 DivideVectorByScaler(CVector3 vVector1, float Scaler)
 {
 	CVector3 vResult;							// The variable to hold the resultant vector
-	
+
 	vResult.x = vVector1.x / Scaler;			// Divide Vector1's x value by the scaler
 	vResult.y = vVector1.y / Scaler;			// Divide Vector1's y value by the scaler
 	vResult.z = vVector1.z / Scaler;			// Divide Vector1's z value by the scaler
@@ -669,7 +692,7 @@ CVector3 Cross(CVector3 vVector1, CVector3 vVector2)
 // This returns the normal of a vector
 CVector3 Normalize(CVector3 vNormal)
 {
-	double Magnitude;							// This holds the magitude			
+	double Magnitude;							// This holds the magitude
 
 	Magnitude = Mag(vNormal);					// Get the magnitude
 
@@ -713,11 +736,11 @@ void CLoad3DS::ComputeNormals(t3DModel *pModel)
 		// Here we allocate all the memory we need to calculate the normals
 		CVector3 *pNormals		= new CVector3 [pObject->numOfFaces];
 		CVector3 *pTempNormals	= new CVector3 [pObject->numOfFaces];
-		pObject->pNormals		= new CVector3 [pObject->numOfVerts];
+		pObject->pNormals.reset(new CVector3 [pObject->numOfVerts]);
 
 		// Go though all of the faces of this object
 		for(i=0; i < pObject->numOfFaces; i++)
-		{												
+		{
 			// To cut down LARGE code, we extract the 3 points of this face
 			vPoly[0] = pObject->pVerts[pObject->pFaces[i].vertIndex[0]];
 			vPoly[1] = pObject->pVerts[pObject->pFaces[i].vertIndex[1]];
@@ -745,25 +768,25 @@ void CLoad3DS::ComputeNormals(t3DModel *pModel)
 		{
 			for (int j = 0; j < pObject->numOfFaces; j++)	// Go through all of the triangles
 			{												// Check if the vertex is shared by another face
-				if (pObject->pFaces[j].vertIndex[0] == i || 
-					pObject->pFaces[j].vertIndex[1] == i || 
+				if (pObject->pFaces[j].vertIndex[0] == i ||
+					pObject->pFaces[j].vertIndex[1] == i ||
 					pObject->pFaces[j].vertIndex[2] == i)
 				{
 					vSum = AddVector(vSum, pTempNormals[j]);// Add the un-normalized normal of the shared face
 					shared++;								// Increase the number of shared triangles
 				}
-			}      
-			
+			}
+
 			// Get the normal by dividing the sum by the shared.  We negate the shared so it has the normals pointing out.
 			pObject->pNormals[i] = DivideVectorByScaler(vSum, float(-shared));
 
 			// Normalize the normal for the final vertex normal
-			pObject->pNormals[i] = Normalize(pObject->pNormals[i]);	
+			pObject->pNormals[i] = Normalize(pObject->pNormals[i]);
 
 			vSum = vZero;									// Reset the sum
 			shared = 0;										// Reset the shared
 		}
-	
+
 		// Free our memory and start over on the next object
 		delete [] pTempNormals;
 		delete [] pNormals;
@@ -814,7 +837,7 @@ void CLoad3DS::ComputeNormals(t3DModel *pModel)
 		// Here we allocate all the memory we need to calculate the normals
 		//CVector3 *pNormals		= new CVector3 [pObject->numOfFaces];
 		CVector3 *pTempNormals	= new CVector3 [pObject->numOfFaces];
-		pObject->pNormals		= new CVector3 [pObject->numOfVerts];
+		pObject->pNormals.reset(new CVector3 [pObject->numOfVerts]);
       //TRACE("#faces:%i ",pObject->numOfFaces);
 		// Go though all of the faces of this object
 		for(i=0; i < pObject->numOfFaces; i++)
@@ -828,7 +851,7 @@ void CLoad3DS::ComputeNormals(t3DModel *pModel)
 
 			vVector1 = Vector(vPoly[0], vPoly[2]);		// Get the vector of the polygon (we just need 2 sides for the normal)
 			vVector2 = Vector(vPoly[2], vPoly[1]);		// Get a second vector of the polygon
-         
+
 			vNormal  = Cross(vVector1, vVector2);		// Return the cross product of the 2 vectors (normalize vector, but not a unit vector)
 
 			pTempNormals[i] = vNormal;					// Save the un-normalized normal for the vertex normals
@@ -881,31 +904,31 @@ void CLoad3DS::ComputeNormals(t3DModel *pModel)
 
 /////////////////////////////////////////////////////////////////////////////////
 //
-// * QUICK NOTES * 
+// * QUICK NOTES *
 //
 // This was a HUGE amount of knowledge and probably the largest tutorial yet!
 // In the next tutorial we will show you how to load a text file format called .obj.
 // This is the most common 3D file format that almost ANY 3D software will import.
 //
 // Once again I should point out that the coordinate system of OpenGL and 3DS Max are different.
-// Since 3D Studio Max Models with the Z-Axis pointing up (strange and ugly I know! :), 
+// Since 3D Studio Max Models with the Z-Axis pointing up (strange and ugly I know! :),
 // we need to flip the y values with the z values in our vertices.  That way it
-// will be normal, with Y pointing up.  Also, because we swap the Y and Z we need to negate 
+// will be normal, with Y pointing up.  Also, because we swap the Y and Z we need to negate
 // the Z to make it come out correctly.  This is also explained and done in ReadVertices().
 //
 // CHUNKS: What is a chunk anyway?
-// 
-// "The chunk ID is a unique code which identifies the type of data in this chunk 
-// and also may indicate the existence of subordinate chunks. The chunk length indicates 
-// the length of following data to be associated with this chunk. Note, this may 
-// contain more data than just this chunk. If the length of data is greater than that 
-// needed to fill in the information for the chunk, additional subordinate chunks are 
-// attached to this chunk immediately following any data needed for this chunk, and 
-// should be parsed out. These subordinate chunks may themselves contain subordinate chunks. 
-// Unfortunately, there is no indication of the length of data, which is owned by the current 
-// chunk, only the total length of data attached to the chunk, which means that the only way 
-// to parse out subordinate chunks is to know the exact format of the owning chunk. On the 
-// other hand, if a chunk is unknown, the parsing program can skip the entire chunk and 
+//
+// "The chunk ID is a unique code which identifies the type of data in this chunk
+// and also may indicate the existence of subordinate chunks. The chunk length indicates
+// the length of following data to be associated with this chunk. Note, this may
+// contain more data than just this chunk. If the length of data is greater than that
+// needed to fill in the information for the chunk, additional subordinate chunks are
+// attached to this chunk immediately following any data needed for this chunk, and
+// should be parsed out. These subordinate chunks may themselves contain subordinate chunks.
+// Unfortunately, there is no indication of the length of data, which is owned by the current
+// chunk, only the total length of data attached to the chunk, which means that the only way
+// to parse out subordinate chunks is to know the exact format of the owning chunk. On the
+// other hand, if a chunk is unknown, the parsing program can skip the entire chunk and
 // subordinate chunks in one jump. " - Jeff Lewis (werewolf@worldgate.com)
 //
 // In a short amount of words, a chunk is defined this way:
@@ -915,7 +938,7 @@ void CLoad3DS::ComputeNormals(t3DModel *pModel)
 //
 // So, to start reading the 3DS file, you read the first 2 bytes of it, then
 // the length (using fread()).  It should be the PRIMARY chunk, otherwise it isn't
-// a .3DS file.  
+// a .3DS file.
 //
 // Below is a list of the order that you will find the chunks and all the know chunks.
 // If you go to www.wosit.org you can find a few documents on the 3DS file format.
@@ -929,22 +952,22 @@ void CLoad3DS::ComputeNormals(t3DModel *pModel)
 //     |  |
 //     |  +--EDIT_MATERIAL (0xAFFF)
 //     |  |  |
-//     |  |  +--MAT_NAME01 (0xA000) (See mli Doc) 
+//     |  |  +--MAT_NAME01 (0xA000) (See mli Doc)
 //     |  |
 //     |  +--EDIT_CONFIG1  (0x0100)
-//     |  +--EDIT_CONFIG2  (0x3E3D) 
+//     |  +--EDIT_CONFIG2  (0x3E3D)
 //     |  +--EDIT_VIEW_P1  (0x7012)
 //     |  |  |
 //     |  |  +--TOP            (0x0001)
 //     |  |  +--BOTTOM         (0x0002)
 //     |  |  +--LEFT           (0x0003)
 //     |  |  +--RIGHT          (0x0004)
-//     |  |  +--FRONT          (0x0005) 
+//     |  |  +--FRONT          (0x0005)
 //     |  |  +--BACK           (0x0006)
 //     |  |  +--USER           (0x0007)
 //     |  |  +--CAMERA         (0xFFFF)
 //     |  |  +--LIGHT          (0x0009)
-//     |  |  +--DISABLED       (0x0010)  
+//     |  |  +--DISABLED       (0x0010)
 //     |  |  +--BOGUS          (0x0011)
 //     |  |
 //     |  +--EDIT_VIEW_P2  (0x7011)
@@ -953,29 +976,29 @@ void CLoad3DS::ComputeNormals(t3DModel *pModel)
 //     |  |  +--BOTTOM         (0x0002)
 //     |  |  +--LEFT           (0x0003)
 //     |  |  +--RIGHT          (0x0004)
-//     |  |  +--FRONT          (0x0005) 
+//     |  |  +--FRONT          (0x0005)
 //     |  |  +--BACK           (0x0006)
 //     |  |  +--USER           (0x0007)
 //     |  |  +--CAMERA         (0xFFFF)
 //     |  |  +--LIGHT          (0x0009)
-//     |  |  +--DISABLED       (0x0010)  
+//     |  |  +--DISABLED       (0x0010)
 //     |  |  +--BOGUS          (0x0011)
 //     |  |
 //     |  +--EDIT_VIEW_P3  (0x7020)
-//     |  +--EDIT_VIEW1    (0x7001) 
-//     |  +--EDIT_BACKGR   (0x1200) 
+//     |  +--EDIT_VIEW1    (0x7001)
+//     |  +--EDIT_BACKGR   (0x1200)
 //     |  +--EDIT_AMBIENT  (0x2100)
 //     |  +--EDIT_OBJECT   (0x4000)
 //     |  |  |
-//     |  |  +--OBJ_TRIMESH   (0x4100)      
+//     |  |  +--OBJ_TRIMESH   (0x4100)
 //     |  |  |  |
-//     |  |  |  +--TRI_VERTEXL          (0x4110) 
+//     |  |  |  +--TRI_VERTEXL          (0x4110)
 //     |  |  |  +--TRI_VERTEXOPTIONS    (0x4111)
-//     |  |  |  +--TRI_MAPPINGCOORS     (0x4140) 
+//     |  |  |  +--TRI_MAPPINGCOORS     (0x4140)
 //     |  |  |  +--TRI_MAPPINGSTANDARD  (0x4170)
 //     |  |  |  +--TRI_FACEL1           (0x4120)
 //     |  |  |  |  |
-//     |  |  |  |  +--TRI_SMOOTH            (0x4150)   
+//     |  |  |  |  +--TRI_SMOOTH            (0x4150)
 //     |  |  |  |  +--TRI_MATERIAL          (0x4130)
 //     |  |  |  |
 //     |  |  |  +--TRI_LOCAL            (0x4160)
@@ -984,19 +1007,19 @@ void CLoad3DS::ComputeNormals(t3DModel *pModel)
 //     |  |  +--OBJ_LIGHT    (0x4600)
 //     |  |  |  |
 //     |  |  |  +--LIT_OFF              (0x4620)
-//     |  |  |  +--LIT_SPOT             (0x4610) 
-//     |  |  |  +--LIT_UNKNWN01         (0x465A) 
-//     |  |  | 
+//     |  |  |  +--LIT_SPOT             (0x4610)
+//     |  |  |  +--LIT_UNKNWN01         (0x465A)
+//     |  |  |
 //     |  |  +--OBJ_CAMERA   (0x4700)
 //     |  |  |  |
 //     |  |  |  +--CAM_UNKNWN01         (0x4710)
-//     |  |  |  +--CAM_UNKNWN02         (0x4720)  
+//     |  |  |  +--CAM_UNKNWN02         (0x4720)
 //     |  |  |
 //     |  |  +--OBJ_UNKNWN01 (0x4710)
 //     |  |  +--OBJ_UNKNWN02 (0x4720)
 //     |  |
 //     |  +--EDIT_UNKNW01  (0x1100)
-//     |  +--EDIT_UNKNW02  (0x1201) 
+//     |  +--EDIT_UNKNW02  (0x1201)
 //     |  +--EDIT_UNKNW03  (0x1300)
 //     |  +--EDIT_UNKNW04  (0x1400)
 //     |  +--EDIT_UNKNW05  (0x1420)
@@ -1022,10 +1045,10 @@ void CLoad3DS::ComputeNormals(t3DModel *pModel)
 //           +--KEYF_OBJDUMMYNAME (0xB011)
 //           +--KEYF_OBJUNKNWN01  (0xB013)
 //           +--KEYF_OBJUNKNWN02  (0xB014)
-//           +--KEYF_OBJUNKNWN03  (0xB015)  
-//           +--KEYF_OBJPIVOT     (0xB020)  
-//           +--KEYF_OBJUNKNWN04  (0xB021)  
-//           +--KEYF_OBJUNKNWN05  (0xB022)  
+//           +--KEYF_OBJUNKNWN03  (0xB015)
+//           +--KEYF_OBJPIVOT     (0xB020)
+//           +--KEYF_OBJUNKNWN04  (0xB021)
+//           +--KEYF_OBJUNKNWN05  (0xB022)
 //
 // Once you know how to read chunks, all you have to know is the ID you are looking for
 // and what data is stored after that ID.  You need to get the file format for that.
@@ -1038,12 +1061,12 @@ void CLoad3DS::ComputeNormals(t3DModel *pModel)
 // this is the best .3DS tutorial, or even a GOOD one :)  But it is a good start, and there
 // isn't much code out there that is simple when it comes to reading .3DS files.
 // So far, this is the best I have seen.  That is why I made it :)
-// 
+//
 // I would like to thank www.wosit.org and Terry Caton (tcaton@umr.edu) for his help on this.
 //
 // Let me know if this helps you out!
-// 
-// 
+//
+//
 // Ben Humphrey (DigiBen)
 // Game Programmer
 // DigiBen@GameTutorials.com

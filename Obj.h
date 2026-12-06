@@ -24,10 +24,10 @@ public:
 	
 	// This will be the only function that needs to be called by you.
 	// Just pass in your model that will hold the information and the file name.
-	bool ImportObj(t3DModel *pModel, char *strFileName);
+	bool ImportObj(t3DModel *pModel, const char *strFileName);
 
 	//read in custom extensions if any
-	void ReadProprietaryExtension(t3DModel* pModel,const char* sLine);
+	void ReadProprietaryExtension(t3DModel* pModel,char* sLine);
 
 	//read in an MTL file if any
 	void ReadMTLLIB(t3DModel *pModel);
@@ -54,7 +54,7 @@ public:
 	// To make it easier to assign a material to a .obj object we create a funtion to do so.
 	// We can pass in the model, the material name, the texture file name and the RGB colors.
 	// If we just want a color, pass in NULL for strFile.
-	void AddMaterial(t3DModel *pModel, char *strName, char *strFile, 
+	void AddMaterial(t3DModel *pModel, const char *strName, const char *strFile, 
 					 int r = 255,      int g = 255,   int b = 255);
    CLoadObj(){
 	   m_bHasMatlib = false;
@@ -69,13 +69,13 @@ private:
 	FILE *m_FilePointer;
 
 	// This is an STL (Standard Template Library) vector that holds a list of vertices
-	qvector<CVector3>  m_pVertices;
+	std::vector<CVector3>  m_pVertices;
 
 	// This is an STL (Standard Template Library) vector that holds a list of faces
-	qvector<tFace> m_pFaces;
+	std::vector<tFace> m_pFaces;
 
 	// This is an STL (Standard Template Library) vector that holds a list of UV Coordinates
-	qvector<CVector2>  m_pTextureCoords;
+	std::vector<CVector2>  m_pTextureCoords;
 
 	// This tells us if the current object has texture coordinates
 	bool m_bObjectHasUV;

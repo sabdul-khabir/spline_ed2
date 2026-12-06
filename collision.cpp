@@ -127,7 +127,7 @@ bool CheckPointInTriangle(VECTOR point, VECTOR a, VECTOR b, VECTOR c)
 
 VECTOR ClosestPointOnLine(VECTOR& a, VECTOR& b, VECTOR& p) 
 {
-   // Determine t (the length of the vector from ‘a’ to ‘p’)
+   // Determine t (the length of the vector from â€˜aâ€™ to â€˜pâ€™)
    VECTOR TempVect;
    TempVect.x = p.x - a.x;
    TempVect.y = p.y - a.y;
@@ -143,11 +143,11 @@ VECTOR ClosestPointOnLine(VECTOR& a, VECTOR& b, VECTOR& p)
    V = GetUnitVector(V);  
    double t = DotProduct(V,c);
 
-   // Check to see if ‘t’ is beyond the extents of the line segment
+   // Check to see if â€˜tâ€™ is beyond the extents of the line segment
    if (t < 0.0f) return (a);
    if (t > d) return (b);
  
-   // Return the point between ‘a’ and ‘b’
+   // Return the point between â€˜aâ€™ and â€˜bâ€™
    //set length of V to t. V is normalized so this is easy
    V.x = V.x * t;
    V.y = V.y * t;

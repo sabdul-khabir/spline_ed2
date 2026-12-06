@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <share.h>	//_fsopen sharing modes
 #include <commctrl.h>
 #pragma warning( disable : 4244 ) //conversion from 'double' to 'float', possible loss of data
 #pragma warning( disable : 4305 ) //truncation from 'const double' to 'float'
@@ -9,46 +10,26 @@
 #include "herrors.h"
 #include "spldialogs.h"
 #include "splgeneral.h"
-//[SAK] TODO: Right now, the dialog information is saved only once 
+#include <vector>
+
+extern void UpdateMainMenu(void);	//spline_ed2.cpp
+//[SAK] TODO: Right now, the dialog information is saved only once
 //the 'Apply or 'Ok' is pressed. It would be user friendly
-// to detect when the button is pressed or the text changes and save 
+// to detect when the button is pressed or the text changes and save
 //the information at that point
 
-//This code is from the MSDN 
-LPSTR far FloatToString(LPSTR buff,double r,int prec) { 
- char *buffer;
- LPSTR startbuffptr;
- static int dec,sign;  // must use static, don't assume SS==DS
- int i;
-
- startbuffptr = buff;
-
- buffer = fcvt((double)r,prec,&dec,&sign);
- // buffer = ecvt((double)r,prec,&dec,&sign);
-
-// copy the negative sign if less than zero
- if (sign)
-    *buff++ = '-';
-
-// copy the non-fractional part before the decimal place
- for(i=0; i<dec; i++)
-    *buff++ = *buffer++;
-
- *buff++ = '.';  // copy the decimal point into the string
-
- *buff = '\0';   // don't assume NULL termination
-
-// copy the fractional part after the decimal place
- lstrcat(buff,buffer);
-
- return startbuffptr;
-
-} 
-BOOL CALLBACK ProcDlgOptions(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam); 	// second message parameter
+//Formats r with prec digits after the decimal point
+template <size_t N>
+static char* FloatToString(char (&buff)[N],double r,int prec)
+{
+	snprintf(buff,N,"%.*f",prec,r);
+	return buff;
+}
+INT_PTR CALLBACK ProcDlgOptions(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam); 	// second message parameter
 
 int DoOptionsDialog()
 {
-	return 	DialogBox(g_hInst,MAKEINTRESOURCE(IDD_OPTIONS),g_hMainWindow,(DLGPROC)ProcDlgOptions);
+	return 	(int)DialogBox(g_hInst,MAKEINTRESOURCE(IDD_OPTIONS),g_hMainWindow,ProcDlgOptions);
 }
 
 void dbSetOptions(HWND hDlg);
@@ -59,7 +40,7 @@ void dbClearOptions(HWND hDlg);
 //#define IDC_OK TRUE
 //#define IDC_CANCEL FALSE
 
-BOOL CALLBACK ProcDlgOptions(HWND hwndDlg,	// handle to dialog box
+INT_PTR CALLBACK ProcDlgOptions(HWND hwndDlg,	// handle to dialog box
 	UINT uMsg,	// message
     WPARAM wParam,	// first message parameter
     LPARAM lParam 	// second message parameter
@@ -86,7 +67,7 @@ int loop;
 		          //Check if comboxbox selection has changed
          if(CBN_SELCHANGE == wNotifyCode)
          {
-            idButton = SendDlgItemMessage(hwndDlg,IDC_C_LIGHTS,CB_GETCURSEL ,0,0);
+            idButton = (int)SendDlgItemMessage(hwndDlg,IDC_C_LIGHTS,CB_GETCURSEL ,0,0);
 		 if(CB_ERR != idButton)
 		 {
 			 LIGHT* lt = &light[idButton];
@@ -105,7 +86,7 @@ int loop;
 		 }
 		 //if(CBN_SELENDOK == wNotifyCode)
 		 //{
-		//	 idButton = (HWND) lParam;       // handle of combo box 
+		//	 idButton = (HWND) lParam;       // handle of combo box
 		 //}
             switch (LOWORD(wParam))
             {
@@ -128,7 +109,7 @@ int loop;
 						bRes = DoCommonGetColor("Choose Grid Color",&crColor);
 						if(bRes)
 						{
-						
+
 						g_fGridColor[0] = (float)GetRValue(crColor)/255.0f;
 						g_fGridColor[1] = (float)GetGValue(crColor)/255.0f;
 						g_fGridColor[2] = (float)GetBValue(crColor)/255.0f;
@@ -136,7 +117,7 @@ int loop;
 				break;
 				case IDC_B_LIGHTCOLOR:
 					//get index of selected
-					idButton = SendDlgItemMessage(hwndDlg,IDC_C_LIGHTS,CB_GETCURSEL ,0,0);
+					idButton = (int)SendDlgItemMessage(hwndDlg,IDC_C_LIGHTS,CB_GETCURSEL ,0,0);
 					if(idButton!=CB_ERR)
 					{
 						LIGHT* lt;
@@ -168,7 +149,7 @@ int ret;
 	EnableWindow(GetDlgItem(hDlg,IDC_B_OPTIONAPPLY),TRUE);
 	EnableWindow(GetDlgItem(hDlg,IDC_B_GRIDCOLOR),TRUE);
 
-         ret = SendDlgItemMessage(hDlg,IDC_C_LIGHTS,CB_SETCURSEL,(WPARAM)0,0);
+         ret = (int)SendDlgItemMessage(hDlg,IDC_C_LIGHTS,CB_SETCURSEL,(WPARAM)0,0);
 		 if(CB_ERR != ret)
 		 {
 			 LIGHT* lt = &light[ret];
@@ -184,7 +165,7 @@ int ret;
 				CheckDlgButton(hDlg,IDC_CHK_LIGHT,(lt->bActive)?BST_CHECKED:BST_UNCHECKED);
 		 }
 	/**MISCELLANEOUS**/
-	SetDlgItemText(hDlg,IDC_E_MISCEDIT,"¥©‰Æ$");//?
+	SetDlgItemText(hDlg,IDC_E_MISCEDIT,"\xA5\xA9\x89\xC6$");//?
 	/**SKY SCENERY**/
 	//none as the default
 	switch(g_eSkyType)
@@ -237,7 +218,7 @@ void dbGetOptions(HWND hDlg)
 
 	/**LIGHTS**/
 //get currently select combo box index
-	curSel = SendDlgItemMessage(hDlg,IDC_C_LIGHTS,CB_GETCURSEL,(WPARAM)0,0);
+	curSel = (int)SendDlgItemMessage(hDlg,IDC_C_LIGHTS,CB_GETCURSEL,(WPARAM)0,0);
 	if(curSel != CB_ERR){//check if something is selected
 	LIGHT* lt = &light[curSel];
 //is light active
@@ -254,7 +235,7 @@ void dbGetOptions(HWND hDlg)
 	//curSel = GetDlgItemInt(hDlg,IDC_E_MISCEDIT,&bRes,FALSE);
 	//if(FALSE == bRes);//the curSel is not valid
 	/**SKY**/
-	bRes = IsDlgButtonChecked(hDlg,IDC_R_NONE); 
+	bRes = IsDlgButtonChecked(hDlg,IDC_R_NONE);
 	if(FALSE == bRes)
 	{
 		bRes = IsDlgButtonChecked(hDlg,IDC_R_BOX);
@@ -281,7 +262,7 @@ void dbGetOptions(HWND hDlg)
 	GetDlgItemText(hDlg,IDC_E_TIMEBASE,sbuf,64);
 	g_fPTime = atof(sbuf);
 	//CHoose Distance or Time Base
-	bRes = IsDlgButtonChecked(hDlg,IDC_R_NEWDISTANCEBASE); 
+	bRes = IsDlgButtonChecked(hDlg,IDC_R_NEWDISTANCEBASE);
 	if(FALSE == bRes)
 		g_eAirMode = TAIRMODE_TIME;//TIME MODE CHOSEN
 	else
@@ -297,7 +278,7 @@ char cbBuffer[96];
 	//Fill Combo box (Eight lights in OpenGL)
          for(iLoop = 0;iLoop < numLights;iLoop++)
          {
-         	sprintf(cbBuffer,"%i",iLoop);  
+         	sprintf_s(cbBuffer,"%i",iLoop);
          	SendDlgItemMessage(hDlg,IDC_C_LIGHTS,CB_ADDSTRING,0,(LPARAM) (LPCTSTR)cbBuffer);
 			//TRACE("%i",iLoop);
          }
@@ -343,17 +324,17 @@ CheckRadioButton(hDlg,IDC_R_NONE,IDC_R_DOME,IDC_R_NONE);
 }
 
 //EDIT PATH
-BOOL CALLBACK ProcDlgEditPath(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam);
+INT_PTR CALLBACK ProcDlgEditPath(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam);
 int DoEditPathDialog()
 {
-	return 	DialogBox(g_hInst,MAKEINTRESOURCE(IDD_EDITPATH),g_hMainWindow,(DLGPROC)ProcDlgEditPath);
+	return 	(int)DialogBox(g_hInst,MAKEINTRESOURCE(IDD_EDITPATH),g_hMainWindow,ProcDlgEditPath);
 }
 
 void dbGetEditPath(HWND hDlg);
 void dbClearEditPath(HWND hDlg);
 void dbSetEditPath(HWND hDlg);
 
-BOOL CALLBACK ProcDlgEditPath(HWND hwndDlg,	// handle to dialog box
+INT_PTR CALLBACK ProcDlgEditPath(HWND hwndDlg,	// handle to dialog box
 	UINT uMsg,	// message
     WPARAM wParam,	// first message parameter
     LPARAM lParam 	// second message parameter
@@ -371,32 +352,32 @@ BOOL bRes;
 			return TRUE;
 		case WM_NOTIFY:
 			NM_UPDOWN* pnmud;
-pnmud = (NM_UPDOWN FAR *) lParam; 
+pnmud = (NM_UPDOWN FAR *) lParam;
 if(pnmud->hdr.code == UDN_DELTAPOS)
 {
 	if(IDC_SPIN_POINTS==pnmud->hdr.idFrom)
 	{
 			idButton = pnmud->iPos + pnmud->iDelta;
-			idComboBox = SendDlgItemMessage(hwndDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
+			idComboBox = (int)SendDlgItemMessage(hwndDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
 			if(CB_ERR != idComboBox)
 			{
 				SPLINE* pSpline = SplineList.GetNthObj(idComboBox);
 				if(pSpline)
 				{
-					VECTOR vp,vo;
+					VECTOR vp;
 					char cbBuffer[64];
-					if(idButton >= pSpline->Control.size())break;//finally check
+					if(idButton < 0 || idButton >= (int)pSpline->Control.size())break;//finally check
 						vp = pSpline->Control[idButton];
 //**POINTS**
 
-   		//clear 
-						sprintf(cbBuffer,"%5.5f",vp.x);
+   		//clear
+						sprintf_s(cbBuffer,"%5.5f",vp.x);
 						SetDlgItemText(hwndDlg,IDC_E_POINTX,cbBuffer);
-   		//clear 
-   						sprintf(cbBuffer,"%5.5f",vp.y);
+   		//clear
+   						sprintf_s(cbBuffer,"%5.5f",vp.y);
 						SetDlgItemText(hwndDlg,IDC_E_POINTY,cbBuffer);
-   		//clear 
-						sprintf(cbBuffer,"%5.5f",vp.z);
+   		//clear
+						sprintf_s(cbBuffer,"%5.5f",vp.z);
 						SetDlgItemText(hwndDlg,IDC_E_POINTZ,cbBuffer);
 
 				}
@@ -415,15 +396,15 @@ if(pnmud->hdr.code == UDN_DELTAPOS)
 		          //Check if comboxbox selection has changed
          if(CBN_SELCHANGE == wNotifyCode)
          {
-			 idComboBox = (int) LOWORD(wParam);  // identifier of combo box 
-		
+			 idComboBox = (int) LOWORD(wParam);  // identifier of combo box
+
 			if(IDC_COMBO_CHOOSEPATH == idComboBox)
 			{
 				     //idButton = SendDlgItemMessage(hwndDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
 					dbSetEditPath(hwndDlg);
 			}
 
-    
+
 		 }//combo selection change notification
             switch (LOWORD(wParam))
             {
@@ -438,16 +419,15 @@ if(pnmud->hdr.code == UDN_DELTAPOS)
 						DoHelpDialog(HELP_EDITPATH);
 					return TRUE;
 				case IDC_B_SAVEOUTPUT:
-					idButton = SendDlgItemMessage(hwndDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
+					idButton = (int)SendDlgItemMessage(hwndDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
 					if(idButton!=CB_ERR)
 					{
 						SPLINE* pSpline = SplineList.GetNthObj(idButton);
 						if(pSpline){
 							FILE* fp;
-							int i;
+							size_t i;
 
-								fp = fopen("aout.txt","wt");
-								if(NULL == fp)return TRUE;
+								if((fp = _fsopen("aout.txt", "wt", _SH_DENYNO)) == NULL)return TRUE;
 
 								bspline(pSpline);
 
@@ -456,22 +436,25 @@ if(pnmud->hdr.code == UDN_DELTAPOS)
 									fprintf(fp,"%5.5f %5.5f %5.5f\n",pSpline->Output[i].x,pSpline->Output[i].y,pSpline->Output[i].z);
 								}
 								fclose(fp);
-								MessageBox(g_hMainWindow,"File Saved","File was saved as aout.txt",MB_OK|MB_ICONINFORMATION);
+								MessageBox(g_hMainWindow,"File was saved as aout.txt","File Saved",MB_OK|MB_ICONINFORMATION);
 						}
 					}
 				break;
 				case IDC_B_DELETEPATH:
-					idButton = SendDlgItemMessage(hwndDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
+					idButton = (int)SendDlgItemMessage(hwndDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
 					if(idButton!=CB_ERR)
 					{
-						SplineList.RemoveObj(idButton);
+						//The combo box lists paths by position, so delete by position (not by Id)
+						DeleteNthSpline(idButton);
+						UpdateMainMenu();
+						InvalidateRect(g_hToolBar, 0, 0);
 						dbClearEditPath(hwndDlg);
       					dbSetEditPath(hwndDlg);
 					}
 				break;
 				case IDC_B_PATHCOLOR:
 					//get index of selected
-					idButton = SendDlgItemMessage(hwndDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
+					idButton = (int)SendDlgItemMessage(hwndDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
 					if(idButton!=CB_ERR)
 					{
 						SPLINE* pSpline;
@@ -486,37 +469,37 @@ if(pnmud->hdr.code == UDN_DELTAPOS)
 								pSpline->Blue = (float)GetBValue(crColor)/255.0f;
 							}
 						}
-					}					
+					}
 				break;
 				case IDC_B_DELETEPOINT:
 
-					idButton = SendDlgItemMessage(hwndDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
+					idButton = (int)SendDlgItemMessage(hwndDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
 					if(idButton!=CB_ERR){
 						SPLINE* pSpline;
 
 						pSpline = SplineList.GetNthObj(idButton);
 						if(pSpline){
-							idComboBox = SendDlgItemMessage(hwndDlg,IDC_SPIN_POINTS,UDM_GETPOS,(WPARAM)0 ,0);
+							idComboBox = (int)SendDlgItemMessage(hwndDlg,IDC_SPIN_POINTS,UDM_GETPOS,(WPARAM)0 ,0);
 							if(0 == HIWORD(idComboBox))
 							{
 								idComboBox = LOWORD(idComboBox);
-								qvector<VECTOR> vt;
+								std::vector<VECTOR> vt;
 								vt.clear();
-							
+
 								int i;
-								for(i = 0;i < pSpline->Control.size();i++)
+								for(i = 0;i < (int)pSpline->Control.size();i++)
 								{
 									if(i != idComboBox){
 										vt.push_back(pSpline->Control[i]);
-			
+
 									}
 								}
 								pSpline->Control.clear();
-						
-								for(i = 0;i < vt.size();i++)
+
+								for(i = 0;i < (int)vt.size();i++)
 								{
 									pSpline->Control.push_back(vt[i]);
-								
+
 								}
 		   						dbSetEditPath(hwndDlg);
 							}//hiword
@@ -540,20 +523,20 @@ void dbGetEditPath(HWND hDlg)
 	SPLINE* pSpline;
 
 
- curSel = SendDlgItemMessage(hDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
+ curSel = (int)SendDlgItemMessage(hDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
 	if(CB_ERR == curSel)return;
 
 	pSpline = SplineList.GetNthObj(curSel);
 	if(NULL == pSpline)return;
 
 	/**MISCELLANEOUS**/
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_SPEED,sbuf,64);
 	pSpline->Speed = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_STARTTIME,sbuf,64);
 	pSpline->StartTime = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_ENDTIME,sbuf,64);
 	pSpline->EndTime = atof(sbuf);
 	//
@@ -562,26 +545,26 @@ void dbGetEditPath(HWND hDlg)
 	pSpline->NumPoints = GetDlgItemInt(hDlg,IDC_E_NUMOUTPUT,&bRes,FALSE);
 
    //
-	pSpline->Active = (bool)IsDlgButtonChecked(hDlg,IDC_CHK_VISIBLE); 
+	pSpline->Active = (bool)IsDlgButtonChecked(hDlg,IDC_CHK_VISIBLE);
 //
-	pSpline->Repeat = (bool)IsDlgButtonChecked(hDlg,IDC_CHK_REPEAT); 
+	pSpline->Repeat = (bool)IsDlgButtonChecked(hDlg,IDC_CHK_REPEAT);
 //get currently select combo box index
 
 	/**POINTS**/
 	//UDM_GETPOS
-	curSel = SendDlgItemMessage(hDlg,IDC_SPIN_POINTS,UDM_GETPOS,(WPARAM)0 ,0);
-	if(0 == HIWORD(curSel))
+	curSel = (int)SendDlgItemMessage(hDlg,IDC_SPIN_POINTS,UDM_GETPOS,(WPARAM)0 ,0);
+	if(0 == HIWORD(curSel) && LOWORD(curSel) < pSpline->Control.size())
 	{
-		//clear 
+		//clear
 	//curSel = GetDlgItemInt(hDlg,IDC_E_CURPOINT,&bRes,FALSE);
 		curSel = LOWORD(curSel);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_POINTX,sbuf,64);
 	pSpline->Control[curSel].x = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_POINTY,sbuf,64);
 	pSpline->Control[curSel].y  = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_POINTZ,sbuf,64);
 	pSpline->Control[curSel].z  = atof(sbuf);
 	}
@@ -619,30 +602,30 @@ char cbBuffer[64];
 	EnableWindow(GetDlgItem(hDlg,IDC_B_DELETEPOINT),TRUE);
 	EnableWindow(GetDlgItem(hDlg,IDC_B_EDITPATHAPPLY),TRUE);
 
- curSel = SendDlgItemMessage(hDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
+ curSel = (int)SendDlgItemMessage(hDlg,IDC_COMBO_CHOOSEPATH,CB_GETCURSEL ,0,0);
 	if(CB_ERR == curSel)return;
 
 	pSpline = SplineList.GetNthObj(curSel);
 	if(NULL == pSpline)return ;
 
 	/**MISCELLANEOUS**/
-		//clear 
-	sprintf(cbBuffer,"%i",pSpline->Control.size());
+		//clear
+	sprintf_s(cbBuffer,"%i",(int)pSpline->Control.size());
    SetDlgItemText(hDlg,IDC_E_NUMPOINTS,cbBuffer);
-   		//clear 
-   sprintf(cbBuffer,"%5.5f",pSpline->Speed);
+   		//clear
+   sprintf_s(cbBuffer,"%5.5f",pSpline->Speed);
    SetDlgItemText(hDlg,IDC_E_SPEED,cbBuffer);
-   		//clear 
-   sprintf(cbBuffer,"%5.5f",pSpline->StartTime);
+   		//clear
+   sprintf_s(cbBuffer,"%5.5f",pSpline->StartTime);
    SetDlgItemText(hDlg,IDC_E_STARTTIME,cbBuffer);
-   		//clear 
-   sprintf(cbBuffer,"%5.5f",pSpline->EndTime);
+   		//clear
+   sprintf_s(cbBuffer,"%5.5f",pSpline->EndTime);
    SetDlgItemText(hDlg,IDC_E_ENDTIME,cbBuffer);
-   		//clear 
-   sprintf(cbBuffer,"%i",pSpline->Output.size());
+   		//clear
+   sprintf_s(cbBuffer,"%i",(int)pSpline->Output.size());
    SetDlgItemText(hDlg,IDC_E_NUMOUTPUT,cbBuffer);
    //clear
-   sprintf(cbBuffer,"%i",pSpline->Degree);
+   sprintf_s(cbBuffer,"%i",pSpline->Degree);
    SetDlgItemText(hDlg,IDC_E_DEGREE,cbBuffer);
    //
    CheckDlgButton(hDlg,IDC_CHK_VISIBLE,(pSpline->Active)?BST_CHECKED:BST_UNCHECKED);
@@ -660,25 +643,25 @@ SendDlgItemMessage(hDlg,IDC_SPIN_POINTS,UDM_SETPOS,(WPARAM)0,(LPARAM) MAKELONG((
 
 	//clear path combo list
 	//SendDlgItemMessage(hDlg,IDC_COMBO_CHOOSEPATH,CB_RESETCONTENT,(WPARAM)0,0);
-curSel = SendDlgItemMessage(hDlg,IDC_SPIN_POINTS,UDM_GETPOS,(WPARAM)0,(LPARAM) MAKELONG((short) 0, 0));
-if(HIWORD(curSel)==0)
+curSel = (int)SendDlgItemMessage(hDlg,IDC_SPIN_POINTS,UDM_GETPOS,(WPARAM)0,(LPARAM) MAKELONG((short) 0, 0));
+if(HIWORD(curSel)==0 && LOWORD(curSel) < pSpline->Control.size())
 {
 	curSel = LOWORD(curSel);
-	VECTOR vp,vo;
+	VECTOR vp;
 	vp = pSpline->Control[curSel];
 
 	/**POINTS**/
-		//clear 
+		//clear
 //	sprintf(cbBuffer,"%i",curSel);
    //SetDlgItemText(hDlg,IDC_E_CURPOINT,cbBuffer);
-   		//clear 
-	sprintf(cbBuffer,"%5.5f",vp.x);
+   		//clear
+	sprintf_s(cbBuffer,"%5.5f",vp.x);
    SetDlgItemText(hDlg,IDC_E_POINTX,cbBuffer);
-   		//clear 
-   	sprintf(cbBuffer,"%5.5f",vp.y);
+   		//clear
+   	sprintf_s(cbBuffer,"%5.5f",vp.y);
    SetDlgItemText(hDlg,IDC_E_POINTY,cbBuffer);
-   		//clear 
-	sprintf(cbBuffer,"%5.5f",vp.z);
+   		//clear
+	sprintf_s(cbBuffer,"%5.5f",vp.z);
    SetDlgItemText(hDlg,IDC_E_POINTZ,cbBuffer);
 
 }
@@ -704,15 +687,15 @@ default:
 void dbClearEditPath(HWND hDlg)
 {
 	/**MISCELLANEOUS**/
-		//clear 
+		//clear
    SetDlgItemText(hDlg,IDC_E_NUMPOINTS,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_SPEED,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_STARTTIME,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_ENDTIME,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_NUMOUTPUT,"");
    //clear
    SetDlgItemText(hDlg,IDC_E_DEGREE,"");
@@ -725,23 +708,23 @@ void dbClearEditPath(HWND hDlg)
 int iLoop;
 char cbBuffer[96];
 
-	//Fill Combo box 
+	//Fill Combo box
          for(iLoop = 0;iLoop < SplineList.GetNumObjs();iLoop++)
          {
-         	sprintf(cbBuffer,"%i",iLoop);  
+         	sprintf_s(cbBuffer,"%i",iLoop);
          	SendDlgItemMessage(hDlg,IDC_COMBO_CHOOSEPATH,CB_ADDSTRING,0,(LPARAM) (LPCTSTR)cbBuffer);
          }
          SendDlgItemMessage(hDlg,IDC_COMBO_CHOOSEPATH,CB_SETCURSEL,(WPARAM)0,0);
 	/**POINTS**/
-		//clear 
+		//clear
    SetDlgItemText(hDlg,IDC_E_CURPOINT,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_POINTX,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_POINTY,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_POINTZ,"");
-//spinner/up-down control 
+//spinner/up-down control
    //set base 10
 SendDlgItemMessage(hDlg,IDC_SPIN_POINTS,UDM_SETBASE,(WPARAM)10,0);
 //set buddy windows
@@ -761,11 +744,11 @@ SendDlgItemMessage(hDlg,IDC_SPIN_POINTS,UDM_SETPOS,(WPARAM)0,(LPARAM) MAKELONG((
 	EnableWindow(GetDlgItem(hDlg,IDC_B_EDITPATHAPPLY),FALSE);
 }
 //NEW PATH
-BOOL CALLBACK ProcDlgNewPath(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam);
+INT_PTR CALLBACK ProcDlgNewPath(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam);
 
 int DoNewPathDialog()
 {
-	return 	DialogBox(g_hInst,MAKEINTRESOURCE(IDD_NEWPATH),g_hMainWindow,(DLGPROC)ProcDlgNewPath);
+	return 	(int)DialogBox(g_hInst,MAKEINTRESOURCE(IDD_NEWPATH),g_hMainWindow,ProcDlgNewPath);
 }
 
 void dbGetNewPath(HWND hDlg);
@@ -777,7 +760,7 @@ static int newIType;
 static VECTOR newStartVec;
 static int newNumRand;
 
-BOOL CALLBACK ProcDlgNewPath(HWND hwndDlg,	// handle to dialog box
+INT_PTR CALLBACK ProcDlgNewPath(HWND hwndDlg,	// handle to dialog box
 	UINT uMsg,	// message
     WPARAM wParam,	// first message parameter
     LPARAM lParam 	// second message parameter
@@ -806,7 +789,7 @@ SPLINE* pSpline;
                 	  dbGetNewPath(hwndDlg);
 					  AddSpline(newIType,newNumRand,false);//	break;
 					  pSpline = SplineList.GetNthObj(SplineList.GetNumObjs()-1);
-					  pSpline->Control.push_back(newStartVec);//
+					  if(pSpline)pSpline->Control.push_back(newStartVec);//
                     EndDialog(hwndDlg, wParam);
                     return TRUE;
                 case IDCANCEL:
@@ -836,13 +819,13 @@ void dbGetNewPath(HWND hDlg)
    		//Retrieve number of output points to generate
 	newNumRand = GetDlgItemInt(hDlg,IDC_E_NUMRANDOM,&bRes,FALSE);
 
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_STARTPNTX,sbuf,64);
 	newStartVec.x = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_STARTPNTY,sbuf,64);
 	newStartVec.y = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_STARTPOINTZ,sbuf,64);
 	newStartVec.z = atof(sbuf);
 /**TYPE**/
@@ -874,14 +857,14 @@ void dbSetNewPath(HWND hDlg)
 void dbClearNewPath(HWND hDlg)
 {
 	/**MISCELLANEOUS**/
-		//clear 
+		//clear
    SetDlgItemText(hDlg,IDC_E_NUMRANDOM,"8");
 
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_STARTPNTX,"0.0");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_STARTPNTY,"0.0");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_STARTPOINTZ,"0.0");
 
 	//Set default radio pressed
@@ -891,18 +874,18 @@ void dbClearNewPath(HWND hDlg)
 
 }
 //EDIT SCENERY
-BOOL CALLBACK ProcDlgEditProps(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam);
+INT_PTR CALLBACK ProcDlgEditProps(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam);
 
 int DoEditPropsDialog()
 {
-	return 	DialogBox(g_hInst,MAKEINTRESOURCE(IDD_EDITSCENERY),g_hMainWindow,(DLGPROC)ProcDlgEditProps);
+	return 	(int)DialogBox(g_hInst,MAKEINTRESOURCE(IDD_EDITSCENERY),g_hMainWindow,ProcDlgEditProps);
 }
 
 void dbGetEditProps(HWND hDlg);
 void dbClearEditProps(HWND hDlg);
 void dbSetEditProps(HWND);
 
-BOOL CALLBACK ProcDlgEditProps(HWND hwndDlg,	// handle to dialog box
+INT_PTR CALLBACK ProcDlgEditProps(HWND hwndDlg,	// handle to dialog box
 	UINT uMsg,	// message
     WPARAM wParam,	// first message parameter
     LPARAM lParam 	// second message parameter
@@ -926,7 +909,7 @@ int idButton;
 		          //Check if comboxbox selection has changed
          if(CBN_SELCHANGE == wNotifyCode)
          {
-            idButton = SendDlgItemMessage(hwndDlg,IDC_C_PROPS,CB_GETCURSEL ,0,0);
+            idButton = (int)SendDlgItemMessage(hwndDlg,IDC_C_PROPS,CB_GETCURSEL ,0,0);
 			if(CB_ERR!= idButton)
 			{
 			dbSetEditProps(hwndDlg);
@@ -943,7 +926,7 @@ int idButton;
                 	return TRUE;
 				case IDC_B_PROPCOLOR:
 					//get index of selected
-					idButton = SendDlgItemMessage(hwndDlg,IDC_C_PROPS,CB_GETCURSEL ,0,0);
+					idButton = (int)SendDlgItemMessage(hwndDlg,IDC_C_PROPS,CB_GETCURSEL ,0,0);
 					if(idButton!=CB_ERR)
 					{
 						t3DModel* pt;
@@ -952,10 +935,10 @@ int idButton;
 					//if no mat then make one
 					//	else change mat zero
 
-					if(0 == pt->pMaterials.size())break;
+					if(NULL == pt || 0 == pt->pMaterials.size())break;
 
 						pMat = &pt->pMaterials[0];
-					
+
 					crColor = RGB(pMat->color[0],pMat->color[1],pMat->color[2]);//Set initial color
 					BOOL bRes = DoCommonGetColor("Choose Prop Color",&crColor);
 					if(bRes)
@@ -968,7 +951,7 @@ int idButton;
 					}
 				break;
 				case IDC_B_DELETEPROP:
-					idButton = SendDlgItemMessage(hwndDlg,IDC_C_PROPS,CB_GETCURSEL ,0,0);
+					idButton = (int)SendDlgItemMessage(hwndDlg,IDC_C_PROPS,CB_GETCURSEL ,0,0);
 					if(idButton!=CB_ERR)
 					{
 						t3DModel* pt;
@@ -999,37 +982,37 @@ void dbGetEditProps(HWND hDlg)
 	/**MISCELLANEOUS**/
 
 //get currently select combo box index
-	curSel = SendDlgItemMessage(hDlg,IDC_C_PROPS,CB_GETCURSEL,(WPARAM)0,0);
+	curSel = (int)SendDlgItemMessage(hDlg,IDC_C_PROPS,CB_GETCURSEL,(WPARAM)0,0);
 	if(curSel == CB_ERR)return;//check if something is selected
 
 	t3DModel* pModel = PropList.GetNthObj(curSel);
 	if(NULL == pModel)return;
 	/**POINTS**/
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_TRANSX,sbuf,64);
 	pModel->translate.x = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_TRANSY,sbuf,64);
 	pModel->translate.y = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_TRANSZ,sbuf,64);
 	pModel->translate.z = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_ROTX,sbuf,64);
 	pModel->rotate.x = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_ROTY,sbuf,64);
 	pModel->rotate.y = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_ROTZ,sbuf,64);
 	pModel->rotate.z = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_SCALEX,sbuf,64);
 	pModel->scale.x = atof(sbuf);
-   		//clear 
+   		//clear
 	GetDlgItemText(hDlg,IDC_E_SCALEY,sbuf,64);
 		pModel->scale.y = atof(sbuf);
-  		//clear 
+  		//clear
 	GetDlgItemText(hDlg,IDC_E_SCALEZ,sbuf,64);
 		pModel->scale.z = atof(sbuf);
 /**TYPE**/
@@ -1051,20 +1034,20 @@ void dbSetEditProps(HWND hDlg)
 	/**MISCELLANEOUS**/
 
 //get currently select combo box index
-	curSel = SendDlgItemMessage(hDlg,IDC_C_PROPS,CB_GETCURSEL,(WPARAM)0,0);
+	curSel = (int)SendDlgItemMessage(hDlg,IDC_C_PROPS,CB_GETCURSEL,(WPARAM)0,0);
 	if(curSel == CB_ERR)return;//check if something is selected
 
 	t3DModel* pModel = PropList.GetNthObj(curSel);
 	if(NULL == pModel)return;
 
 	/**MISCELLANEOUS**/
-		//clear 
+		//clear
    SetDlgItemText(hDlg,IDC_STATIC_PROP_NAME,pModel->strName);
-   		//clear 
-   sprintf(sbuf,"%i",pModel->pObject.size());
+   		//clear
+   sprintf_s(sbuf,"%i",(int)pModel->pObject.size());
    SetDlgItemText(hDlg,IDC_STATIC_NUMOBJS,sbuf);
-   		//clear 
-   sprintf(sbuf,"%i",pModel->pMaterials.size());
+   		//clear
+   sprintf_s(sbuf,"%i",(int)pModel->pMaterials.size());
    SetDlgItemText(hDlg,IDC_STATIC_NUMMATS,sbuf);
    //
    CheckDlgButton(hDlg,IDC_CHK_WIREFRAME,(pModel->bWireFrame)?BST_CHECKED:BST_UNCHECKED);
@@ -1073,32 +1056,32 @@ void dbSetEditProps(HWND hDlg)
 	//clear path combo list
 	//SendDlgItemMessage(hDlg,IDC_C_PROPS,CB_RESETCONTENT,(WPARAM)0,0);
 	/**ORIENTATION**/
-		//clear 
-	sprintf(sbuf,"%5.2f",pModel->translate.x);
+		//clear
+	sprintf_s(sbuf,"%5.2f",pModel->translate.x);
    SetDlgItemText(hDlg,IDC_E_TRANSX,sbuf);
-   		//clear 
-   sprintf(sbuf,"%5.2f",pModel->translate.y);
+   		//clear
+   sprintf_s(sbuf,"%5.2f",pModel->translate.y);
    SetDlgItemText(hDlg,IDC_E_TRANSY,sbuf);
-   		//clear 
-   sprintf(sbuf,"%5.2f",pModel->translate.z);
+   		//clear
+   sprintf_s(sbuf,"%5.2f",pModel->translate.z);
    SetDlgItemText(hDlg,IDC_E_TRANSZ,sbuf);
-   		//clear 
-   sprintf(sbuf,"%5.2f",pModel->rotate.x);
+   		//clear
+   sprintf_s(sbuf,"%5.2f",pModel->rotate.x);
    SetDlgItemText(hDlg,IDC_E_ROTX,sbuf);
-   		//clear 
-   sprintf(sbuf,"%5.2f",pModel->rotate.y);
+   		//clear
+   sprintf_s(sbuf,"%5.2f",pModel->rotate.y);
    SetDlgItemText(hDlg,IDC_E_ROTY,sbuf);
-   		//clear 
-   sprintf(sbuf,"%5.2f",pModel->rotate.z);
+   		//clear
+   sprintf_s(sbuf,"%5.2f",pModel->rotate.z);
    SetDlgItemText(hDlg,IDC_E_ROTZ,sbuf);
-   		//clear 
-   sprintf(sbuf,"%5.2f",pModel->scale.x);
+   		//clear
+   sprintf_s(sbuf,"%5.2f",pModel->scale.x);
    SetDlgItemText(hDlg,IDC_E_SCALEX,sbuf);
-   		//clear 
-   sprintf(sbuf,"%5.2f",pModel->scale.y);
+   		//clear
+   sprintf_s(sbuf,"%5.2f",pModel->scale.y);
    SetDlgItemText(hDlg,IDC_E_SCALEY,sbuf);
-   		//clear 
-   sprintf(sbuf,"%5.2f",pModel->scale.z);
+   		//clear
+   sprintf_s(sbuf,"%5.2f",pModel->scale.z);
    SetDlgItemText(hDlg,IDC_E_SCALEZ,sbuf);
 }
 void dbClearEditProps(HWND hDlg)
@@ -1109,16 +1092,16 @@ char cbBuffer[96];
 	//Fill Combo box (Eight lights in OpenGL)
          for(iLoop = 0;iLoop < PropList.GetNumObjs();iLoop++)
          {
-         	sprintf(cbBuffer,"%i",iLoop);  
+         	sprintf_s(cbBuffer,"%i",iLoop);
          	SendDlgItemMessage(hDlg,IDC_C_PROPS,CB_ADDSTRING,0,(LPARAM) (LPCTSTR)cbBuffer);
          }
          SendDlgItemMessage(hDlg,IDC_C_PROPS,CB_SETCURSEL,(WPARAM)0,0);
 	/**MISCELLANEOUS**/
-		//clear 
+		//clear
    SetDlgItemText(hDlg,IDC_STATIC_PROP_NAME,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_STATIC_NUMOBJS,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_STATIC_NUMMATS,"");
    //
 	CheckDlgButton(hDlg,IDC_CHK_WIREFRAME,BST_UNCHECKED);
@@ -1127,23 +1110,23 @@ char cbBuffer[96];
 	//clear path combo list
 	//SendDlgItemMessage(hDlg,IDC_C_PROPS,CB_RESETCONTENT,(WPARAM)0,0);
 	/**ORIENTATION**/
-		//clear 
+		//clear
    SetDlgItemText(hDlg,IDC_E_TRANSX,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_TRANSY,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_TRANSZ,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_ROTX,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_ROTY,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_ROTZ,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_SCALEX,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_SCALEY,"");
-   		//clear 
+   		//clear
    SetDlgItemText(hDlg,IDC_E_SCALEZ,"");
 
 	//Disable buttons
@@ -1158,14 +1141,14 @@ char cbBuffer[96];
 
 */
 static HICON hImage;
-BOOL CALLBACK ProcDlgAbout(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam);
+INT_PTR CALLBACK ProcDlgAbout(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam);
 
 
 int DoAboutDialog()
 {
-	return 	DialogBox(g_hInst,MAKEINTRESOURCE(IDD_ABOUT),g_hMainWindow,(DLGPROC)ProcDlgAbout);
+	return 	(int)DialogBox(g_hInst,MAKEINTRESOURCE(IDD_ABOUT),g_hMainWindow,ProcDlgAbout);
 }
-BOOL CALLBACK ProcDlgAbout(HWND hwndDlg,	// handle to dialog box
+INT_PTR CALLBACK ProcDlgAbout(HWND hwndDlg,	// handle to dialog box
 	UINT uMsg,	// message
     WPARAM wParam,	// first message parameter
     LPARAM lParam 	// second message parameter
@@ -1176,7 +1159,7 @@ int fImgType;
  switch (uMsg) {
  		case WM_INITDIALOG:
       fImgType=IMAGE_ICON;
-      (HICON)hImage = LoadIcon(g_hInst,MAKEINTRESOURCE(IDI_ICON_INFO));
+      hImage = LoadIcon(g_hInst,MAKEINTRESOURCE(IDI_ICON_INFO));
 	  if(NULL == hImage)TRACE("COULD NOT LOAD IDC_ICON_INFO");
       SendDlgItemMessage(hwndDlg,IDC_STATIC_ABOUTIMG,STM_SETIMAGE,(WPARAM)fImgType,(LPARAM)hImage);
 			return TRUE;
@@ -1192,27 +1175,27 @@ int fImgType;
             }
 		break;
 		case WM_DESTROY:
-		DeleteObject(hImage);	//Necessary?
+		//Icons from LoadIcon() are shared and must not be destroyed
+		hImage = NULL;
 		return FALSE;
     }
     return FALSE;
 }
 //HELP
-static char* sHelpText1="New Path\nWork in Progress";
-static char* sHelpText2="Edit Path\nWork in Progress";
-static char* sHelpText3="Options\nWork in Progress";
-static char* sHelpText4="General Program Help\nWork in Progress";
-static char* sHelpText5="Error Dude\nWork in Progress";
+static const char* sHelpText1="New Path\nWork in Progress";
+static const char* sHelpText2="Edit Path\nWork in Progress";
+static const char* sHelpText3="Options\nWork in Progress";
+static const char* sHelpText4="General Program Help\nWork in Progress";
 //static HBITMAP hHelpBM;
 static int iWhichHelp;
-BOOL CALLBACK ProcDlgHelp(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam);
+INT_PTR CALLBACK ProcDlgHelp(HWND hwnd,UINT uMsg,WPARAM wParam,LPARAM lParam);
 
 int DoHelpDialog(int whichhelptext)
 {
 	iWhichHelp = whichhelptext;
-	return 	DialogBox(g_hInst,MAKEINTRESOURCE(IDD_HELP),g_hMainWindow,(DLGPROC)ProcDlgHelp);
+	return 	(int)DialogBox(g_hInst,MAKEINTRESOURCE(IDD_HELP),g_hMainWindow,ProcDlgHelp);
 }
-BOOL CALLBACK ProcDlgHelp(HWND hwndDlg,	// handle to dialog box
+INT_PTR CALLBACK ProcDlgHelp(HWND hwndDlg,	// handle to dialog box
 	UINT uMsg,	// message
     WPARAM wParam,	// first message parameter
     LPARAM lParam 	// second message parameter
@@ -1220,7 +1203,7 @@ BOOL CALLBACK ProcDlgHelp(HWND hwndDlg,	// handle to dialog box
 {
 //int fImgType;
 //IDC_STATIC_HELPTXT
-char* pHelpStr;
+const char* pHelpStr;
  switch (uMsg) {
  		case WM_INITDIALOG:
     //  fImgType=IMAGE_BITMAP;
@@ -1245,7 +1228,7 @@ SetDlgItemText(hwndDlg,IDC_STATIC_HELPTXT,pHelpStr);
             switch (LOWORD(wParam))
             {
                 case IDCANCEL:
-	
+
                     EndDialog(hwndDlg, wParam);
                     return TRUE;
             }
@@ -1259,11 +1242,11 @@ SetDlgItemText(hwndDlg,IDC_STATIC_HELPTXT,pHelpStr);
 
 //CHOSE COLOR	COMMON DIALOG
 static COLORREF crCustom[16];	//
-static char* strColorCaption = "Choose a color";
+static const char* strColorCaption = "Choose a color";
 static CHOOSECOLOR tCC;
-UINT APIENTRY DlgProcColorHook(HWND,UINT,WPARAM,LPARAM);
+UINT_PTR CALLBACK DlgProcColorHook(HWND,UINT,WPARAM,LPARAM);
 
-BOOL DoCommonGetColor(char* wincaption,COLORREF* initcolor)
+BOOL DoCommonGetColor(const char* wincaption,COLORREF* initcolor)
 {
 	if(NULL == initcolor)return FALSE;
 	tCC.lStructSize = sizeof(CHOOSECOLOR);
@@ -1272,7 +1255,7 @@ BOOL DoCommonGetColor(char* wincaption,COLORREF* initcolor)
 	tCC.lpCustColors = crCustom;
 	tCC.Flags = CC_ENABLEHOOK|CC_RGBINIT;
 	if(NULL == wincaption)wincaption = strColorCaption;
-	tCC.lCustData = (long)wincaption;
+	tCC.lCustData = (LPARAM)wincaption;	//LPARAM holds a full pointer on 64-bit Windows
 	tCC.lpfnHook = DlgProcColorHook;
 
 	BOOL res =  ChooseColor(&tCC);
@@ -1281,7 +1264,7 @@ BOOL DoCommonGetColor(char* wincaption,COLORREF* initcolor)
 return res;
 }
 
-UINT APIENTRY DlgProcColorHook(
+UINT_PTR CALLBACK DlgProcColorHook(
 
     HWND hdlg,	// handle to the dialog box window
     UINT uiMsg,	// message identifier
@@ -1307,22 +1290,23 @@ UINT APIENTRY DlgProcColorHook(
 BOOL OpenSomeFile(char *open_name_buffer,char* strExt,const char* strFilter);
 BOOL SaveAsSomeFile(char *save_file_name,const char* strExt);
 //TODO: Have multiply extension per line ie Supproted file(*...).pp .pp )
-static char* pscGrinderFilter = "Path Files(*.SPO)\0*.spo\0Spline Files(*.SPN)\0*.spn\0All Files (*.*)\0*.*\0\0";
-static char* psc3DmodelFilter = "3DS Files(*.3DS)\0*.3ds\0Obj Files(*.OBJ)\0*.obj\0All Files (*.*)\0*.*\0\0";
-static char* pscTextureFilter = "Targa Files(*.TGA)\0*.tga\0Bitmap Files(*.BMP)\0*.bmp\0All Files (*.*)\0*.*\0\0";
-//TODO:Above - since we are using the DevIL image library, many more formats are supported then the filter specifies
+static const char* pscGrinderFilter = "Path Files(*.SPO)\0*.spo\0Spline Files(*.SPN)\0*.spn\0All Files (*.*)\0*.*\0\0";
+static const char* psc3DmodelFilter = "3DS Files(*.3DS)\0*.3ds\0Obj Files(*.OBJ)\0*.obj\0All Files (*.*)\0*.*\0\0";
+//Formats supported by LoadImageFile() (imageload.cpp)
+static const char* pscTextureFilter = "Image Files\0*.bmp;*.png;*.jpg;*.jpeg;*.gif;*.tif;*.tiff;*.tga\0"
+	"Targa Files(*.TGA)\0*.tga\0Bitmap Files(*.BMP)\0*.bmp\0PNG Files(*.PNG)\0*.png\0JPEG Files(*.JPG)\0*.jpg;*.jpeg\0All Files (*.*)\0*.*\0\0";
 BOOL GetOpenPathFilename(char* strOpenBuf)
 {
 	return OpenSomeFile(strOpenBuf,NULL,pscGrinderFilter);
 }
 BOOL GetOpenPropFilename(char* strOpenBuf,char* strExtBuf)
 {
-	if(NULL == strExtBuf)return NULL;
+	if(NULL == strExtBuf)return FALSE;
 	return OpenSomeFile(strOpenBuf,strExtBuf,psc3DmodelFilter);
 }
 BOOL GetOpenImageFilename(char* strOpenBuf,char* strExtBuf)
 {
-	if(NULL == strExtBuf)return NULL;
+	if(NULL == strExtBuf)return FALSE;
 	return OpenSomeFile(strOpenBuf,strExtBuf,pscTextureFilter);
 }
 //Open a map (in .GAF format)
@@ -1330,7 +1314,7 @@ BOOL OpenSomeFile(char *open_name_buffer,char* strExt,const char* strFilter)
 {
 char fbuffer[_MAX_PATH];
 BOOL rval;
-OPENFILENAME lpofn;
+OPENFILENAME lpofn = {};	//every member, including the reserved ones, starts at zero
 
 	if(NULL == open_name_buffer)return FALSE;
 
@@ -1349,7 +1333,7 @@ OPENFILENAME lpofn;
 	lpofn.nMaxFileTitle = _MAX_FNAME + _MAX_EXT;
 	lpofn.lpstrInitialDir = NULL;
 	lpofn.lpstrTitle = NULL;    //default "Open"
-	lpofn.Flags = 0;
+	lpofn.Flags = OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_HIDEREADONLY;
 	lpofn.nFileOffset = 0;
 	lpofn.nFileExtension = 0;
 	lpofn.lpstrDefExt = "";
@@ -1361,13 +1345,12 @@ OPENFILENAME lpofn;
 	rval =  GetOpenFileName(&lpofn); 	// address of structure with initialization data
 	if (rval == FALSE)return FALSE;	//User cancel or error
 
-    //save entire path
-    strcpy(&open_name_buffer[0],lpofn.lpstrFile);
-    open_name_buffer[strlen(lpofn.lpstrFile)]=NULL;
-	//save extension 
+    //save entire path (callers pass _MAX_PATH buffers)
+    strcpy_s(open_name_buffer,_MAX_PATH,lpofn.lpstrFile);
+	//save extension (callers pass SPL_EXT_BUFFER buffers)
 	if(NULL != strExt)
 	{
-		strcpy(strExt,&lpofn.lpstrFile[lpofn.nFileExtension]);
+		strncpy_s(strExt,SPL_EXT_BUFFER,&lpofn.lpstrFile[lpofn.nFileExtension],_TRUNCATE);
 	}
     TRACE("In OpenSomeFile(), Attempting to open :%s",open_name_buffer);
 
@@ -1385,7 +1368,7 @@ BOOL GetSaveWorkspaceFileName(char* strSaveBuf)
 //get a file name to save undo
 BOOL SaveAsSomeFile(char *save_file_name,const char* strExt)
 {
-OPENFILENAME lpofn ;
+OPENFILENAME lpofn = {};	//every member, including the reserved ones, starts at zero
 char fbuffer[_MAX_PATH];
 //char sExt[8];
 BOOL rval;
@@ -1393,7 +1376,7 @@ BOOL rval;
 
 
 //         strcpy(sExt,"spo");	//Do not prefix a period
- 
+
 
 	memset(fbuffer,0,_MAX_PATH);
 //Fill in File structure
@@ -1410,7 +1393,7 @@ BOOL rval;
 	lpofn.nMaxFileTitle = _MAX_FNAME + _MAX_EXT;
 	lpofn.lpstrInitialDir = NULL;
 	lpofn.lpstrTitle = NULL; //default "Save As"
-	lpofn.Flags = 0;
+	lpofn.Flags = OFN_OVERWRITEPROMPT|OFN_PATHMUSTEXIST|OFN_HIDEREADONLY;
 	lpofn.nFileOffset = 0;
 	lpofn.nFileExtension = 0;
 	lpofn.lpstrDefExt = strExt;//sExt;
@@ -1422,7 +1405,7 @@ BOOL rval;
 	rval =  GetSaveFileName(&lpofn); 	// address of structure with initialization data
    if(rval ==  0)return FALSE;			//user choose to cancel operation
 
-    strcpy(&save_file_name[0],lpofn.lpstrFile);
+    strcpy_s(save_file_name,_MAX_PATH,lpofn.lpstrFile);
 
     TRACE("In SaveAsSomeFile, Attempting to save :%s",save_file_name);
 

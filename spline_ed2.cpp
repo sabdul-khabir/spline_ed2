@@ -7,10 +7,7 @@
 #include <gl\glu.h>
 #include <math.h>
 #include <stdio.h>
-#include "il.h"
-#include "ilu.h"
-//#include "stdafx.h"
-//#include "tll.h"                   // Templated linked list
+#include <objbase.h>
 #include "sglobals.h"
 #pragma warning( disable : 4244 ) //conversion from 'double' to 'float', possible loss of data
 #pragma warning( disable : 4305 ) //truncation from 'const double' to 'float'
@@ -24,6 +21,10 @@
 #include "common3d.h"
 #include "splgeneral.h"
 #include "a_timer.h"
+#include "imageload.h"
+
+// Use version 6 of the common controls (current Windows visual styles).
+#pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
 LRESULT CALLBACK WndProc(HWND hWnd, UINT uMessage, WPARAM wParam, LPARAM lParam);
 void ProcessInput(int ind);
@@ -82,7 +83,7 @@ HMENU hMenu;
 		}
 	}
 	else
-	{	
+	{
 		//Disable delete path(tool),edit path(tool)
 		EnableMenuItem(hMenu,ID_EDIT_EDITPATH,MF_BYCOMMAND|MF_GRAYED);
 		SendMessage(g_hToolBar,TB_SETSTATE,(WPARAM) ID_EDITPATH,(LPARAM) MAKELONG(TBSTATE_INDETERMINATE, 0));
@@ -132,20 +133,40 @@ HMENU hMenu;
 //
 
 //
-int APIENTRY WinMain(HINSTANCE hInstance,
-                     HINSTANCE hPrevInstance,
-                     LPSTR     lpCmdLine,
-                     int       nCmdShow)
+int APIENTRY WinMain(_In_ HINSTANCE hInstance,
+                     _In_opt_ HINSTANCE hPrevInstance,
+                     _In_ LPSTR     lpCmdLine,
+                     _In_ int       nCmdShow)
 {
- 	// TODO: Place code here.
-    MSG Msg;
+    MSG Msg = {};
     WNDCLASSEX wc;
 
 	InitDebugFile();
 
+	// COM is needed by the Windows Imaging Component (texture loading) and the common dialogs
+	HRESULT hrCom = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+
     g_hInst = hInstance;
     GetWindowRect(GetDesktopWindow(), &screen);
-    InitCommonControls();           // Required for toolbar & listview controls
+
+	INITCOMMONCONTROLSEX icc;
+	icc.dwSize = sizeof(icc);
+	icc.dwICC = ICC_BAR_CLASSES | ICC_UPDOWN_CLASS | ICC_STANDARD_CLASSES;	// toolbar, status bar, spinners
+	InitCommonControlsEx(&icc);
+
+	// The directory holding the executable (and its data files), with a trailing backslash
+	{
+		char exePath[MAX_PATH];
+		DWORD len = GetModuleFileName(NULL, exePath, MAX_PATH);
+		char* lastSlash = (len > 0 && len < MAX_PATH) ? strrchr(exePath, '\\') : NULL;
+		if(lastSlash)
+		{
+			lastSlash[1] = '\0';
+			strcpy_s(AppDirectory, exePath);
+		}
+		else
+			GetCurrentDirectory(MAX_PATH, AppDirectory);
+	}
 
 
 	// Register child window classes
@@ -154,7 +175,7 @@ int APIENTRY WinMain(HINSTANCE hInstance,
     // Register the frame window
     wc.cbSize = sizeof(WNDCLASSEX);
     wc.style = CS_HREDRAW | CS_VREDRAW;
-    wc.lpfnWndProc = (WNDPROC)WndProc;
+    wc.lpfnWndProc = WndProc;
     wc.cbClsExtra = 0;
     wc.cbWndExtra = 0;
     wc.hInstance = hInstance;
@@ -163,7 +184,8 @@ int APIENTRY WinMain(HINSTANCE hInstance,
     wc.hbrBackground = (HBRUSH)(COLOR_3DSHADOW+1);
     wc.lpszMenuName = MAKEINTRESOURCE(IDR_MENU1);
     wc.lpszClassName = g_szMainClassName;
-    wc.hIconSm = LoadIcon(hInstance, MAKEINTRESOURCE(IDI_ICON_QUESTION));
+    wc.hIconSm = (HICON)LoadImage(hInstance, MAKEINTRESOURCE(IDI_ICON_QUESTION), IMAGE_ICON,
+                                  GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
 
     if(!RegisterClassEx(&wc))
     {
@@ -173,14 +195,10 @@ int APIENTRY WinMain(HINSTANCE hInstance,
     }
 
 	//create a main window
-    g_hMainWindow = CreateWindowEx(NULL, g_szMainClassName, "Al's Spline Editor",
+    g_hMainWindow = CreateWindowEx(0, g_szMainClassName, "Al's Spline Editor",
     WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_MAXIMIZE,
     CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
     NULL, NULL, hInstance, NULL);
-
-	// Needed for Djgpp
-	ilInit();
-	iluInit();
 
 	//Retrieve a rendering context
 	splInitOGLContext();
@@ -189,8 +207,6 @@ int APIENTRY WinMain(HINSTANCE hInstance,
 	splInitOGL(screen.right - screen.left,screen.bottom - screen.top);
 
 	//Begin other initiations
-    GetCurrentDirectory(MAX_PATH, AppDirectory);     // Get the application directory
-	
     ShowWindow(g_hMainWindow, SW_SHOW);
 	MoveWindow(g_hMainWindow,0,0,screen.right,screen.bottom,FALSE);//fullscreen at startup
     UpdateWindow(g_hMainWindow);
@@ -217,24 +233,23 @@ int APIENTRY WinMain(HINSTANCE hInstance,
    //
 			//
 	//begin THE loop
-	while (1)
+	bool bQuit = false;
+	while (!bQuit)
 	{
-        while(PeekMessage(&Msg, NULL, 0, 0, PM_NOREMOVE))
+        while(PeekMessage(&Msg, NULL, 0, 0, PM_REMOVE))
         {
-            if (GetMessage(&Msg, NULL, 0, 0))
+            if (WM_QUIT == Msg.message)
             {
-                if(!TranslateMDISysAccel(g_hMDIClient, &Msg))
-                {
-                    TranslateMessage(&Msg);
-                    DispatchMessage(&Msg);
-                }
+                bQuit = true;
+                break;
             }
-            else
+            if(!TranslateMDISysAccel(g_hMDIClient, &Msg))
             {
-                return TRUE;
+                TranslateMessage(&Msg);
+                DispatchMessage(&Msg);
             }
-
         }
+		if(bQuit)break;
 		//Update windows etc..
 		int iLoop;
 		if(g_iNumChild)
@@ -247,7 +262,7 @@ int APIENTRY WinMain(HINSTANCE hInstance,
 				g_child[iLoop].DrawScene();
 				//Process Input
 				ProcessInput(iLoop);
-				
+
 			}
 		}
 		//
@@ -266,11 +281,12 @@ int APIENTRY WinMain(HINSTANCE hInstance,
 
 	}//
 
+	//OpenGL resources were released in WM_DESTROY (splShutdownOGL) while the context still existed
 	SplineList.DeleteObjList();//these are cleared in the destructor but do it explicitly
-	PropList.DeleteObjList();
-	ReleaseGLSky();
-	ilShutDown();
-	return 0;
+	ShutdownImageLoader();
+	if(SUCCEEDED(hrCom))
+		CoUninitialize();
+	return (int)Msg.wParam;
 }
 
 #define IDC_CAM_MODE_TEXT			100
@@ -306,7 +322,7 @@ void splAddWindowDecorations(HWND hWnd)
 HWND hButton;
 //int value;
 
-//TODO: Standard size of toolbar buttons is 24x24 on WinXP 
+//TODO: Standard size of toolbar buttons is 24x24 on WinXP
             //Create a toolbar
 		g_hToolBar = CreateWindowEx(0, TOOLBARCLASSNAME, NULL,
            WS_CHILD | WS_VISIBLE, 0, 0, 0, 0,
@@ -315,7 +331,7 @@ HWND hButton;
 //For compatibility
 		SendMessage(g_hToolBar, TB_BUTTONSTRUCTSIZE, (WPARAM)sizeof(TBBUTTON), 0);
 
-//Set buttom image size 
+//Set buttom image size
 		SendMessage(g_hToolBar,TB_SETBITMAPSIZE ,(WPARAM)0,(LPARAM) MAKELONG(20, 20));
 
 //Add bitmap to the toolbar
@@ -324,12 +340,12 @@ TBADDBITMAP tbbm;
 		tbbm.hInst = g_hInst;
 		tbbm.nID = IDR_TOOLBAR1;
 
-		SendMessage(g_hToolBar,TB_ADDBITMAP,(WPARAM) 9,(LPARAM) (LPTBADDBITMAP) &tbbm); 
+		SendMessage(g_hToolBar,TB_ADDBITMAP,(WPARAM) 9,(LPARAM) (LPTBADDBITMAP) &tbbm);
 
 //Set button size
 		SendMessage(g_hToolBar,TB_SETBUTTONSIZE,(WPARAM)0,(LPARAM) MAKELONG(20, 20));
 
-//Add an array of buttons 
+//Add an array of buttons
 		SendMessage(g_hToolBar, TB_ADDBUTTONS, (WPARAM) 13, (LPARAM) (LPTBBUTTON) &toolbb);
 
 //Create ownerdrawn buttons
@@ -357,16 +373,30 @@ TBADDBITMAP tbbm;
 //Autosize OK
 	SendMessage(g_hToolBar,TB_AUTOSIZE,(WPARAM) 0,(LPARAM)0);
 
-//Show toolbar	
+//Place the owner-drawn controls just after the last toolbar item. Button sizes differ
+//between common-controls versions and DPI settings, so measure instead of hard-coding.
+	{
+		RECT rcLast;
+		int x = 279, y = 2, h = 26;		//original layout, used if the measurement fails
+		if(SendMessage(g_hToolBar, TB_GETITEMRECT, (WPARAM)(13-1), (LPARAM)&rcLast))
+		{
+			x = rcLast.right + 4;
+			y = rcLast.top;
+			h = rcLast.bottom - rcLast.top;
+		}
+		const int ids[5] = {IDC_CAM_MODE_TEXT, IDC_CAM_MODE_TOGGLE, IDC_TARGET_SPLINE_TEXT, IDC_TARGET_SPLINE_TOGGLE, IDC_CUR_PATH_TEXT};
+		for(int i = 0; i < 5; i++)
+			SetWindowPos(GetDlgItem(g_hToolBar, ids[i]), NULL, x + i*62, y, 56, h, SWP_NOZORDER|SWP_NOACTIVATE);
+	}
+
+//Show toolbar
 	ShowWindow(g_hToolBar,SW_SHOW);
 
 //Create status bar
-	g_hStatusBar =CreateStatusWindow(
-    WS_CHILD|WS_VISIBLE|SBARS_SIZEGRIP, 	
-    "Al's Spline Editor *", 	
-    hWnd, 	
-   ID_STATUSBAR	
-   );	
+	g_hStatusBar = CreateWindowEx(0, STATUSCLASSNAME, "Al's Spline Editor *",
+    WS_CHILD|WS_VISIBLE|SBARS_SIZEGRIP,
+    0, 0, 0, 0,
+    hWnd, (HMENU)(INT_PTR)ID_STATUSBAR, g_hInst, NULL);
 
   if(NULL == g_hStatusBar)TRACE("FAILED TO CREATE STATUS BAR");
      //Create the MDI Client window
@@ -393,12 +423,12 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMessage, WPARAM wParam, LPARAM lParam)
     {
         case WM_DRAWITEM:
         {
-				LPDRAWITEMSTRUCT lpdis = (DRAWITEMSTRUCT*)lParam;// item-drawing information 
-				UINT idCtl = (UINT) wParam;             // control identifier 
+				LPDRAWITEMSTRUCT lpdis = (DRAWITEMSTRUCT*)lParam;// item-drawing information
+				UINT idCtl = (UINT) wParam;             // control identifier
 				char text[64];
 
 //return TRUE if we process this
-//the itemAction member of the DRAWITEMSTRUCT structure specifies the drawing operation that an application should perform. 
+//the itemAction member of the DRAWITEMSTRUCT structure specifies the drawing operation that an application should perform.
 				spline = SplineList.GetNthObj(currentSpline);
 //TODO: Use DrawText() instead of ExTextOut to easily center strings
 if(lpdis->CtlType==ODT_BUTTON)
@@ -411,21 +441,22 @@ if(lpdis->CtlType==ODT_BUTTON)
 	DrawEdge(lpdis->hDC,&lpdis->rcItem,EDGE_ETCHED,BF_RECT);
 		break;
 		case IDC_CAM_MODE_TOGGLE:
+            text[0] = '\0';
             if (cameraMode == CAM_FREE)
-                sprintf(text, "%s", "Free");
+                strcpy_s(text, "Free");
             else if (cameraMode == CAM_FOLLOW)
             {
                 //MainRect.left = 192;	[SAK]?
-                sprintf(text, "%s", "Follow");
+                strcpy_s(text, "Follow");
             }
             else if(cameraMode == CAM_LOOK)
             {
-                sprintf(text, "%s", "Look");
+                strcpy_s(text, "Look");
             }
 			else if(cameraMode == CAM_AIRPLANE)
-				sprintf(text,"%s","Airplane");
+				strcpy_s(text,"Airplane");
 
-ExtTextOut(lpdis->hDC,lpdis->rcItem.left+3,lpdis->rcItem.top,ETO_CLIPPED|ETO_OPAQUE,&lpdis->rcItem,text,strlen(text),NULL);
+ExtTextOut(lpdis->hDC,lpdis->rcItem.left+3,lpdis->rcItem.top,ETO_CLIPPED|ETO_OPAQUE,&lpdis->rcItem,text,(UINT)strlen(text),NULL);
                 DrawEdge(lpdis->hDC, &lpdis->rcItem,
                     (lpdis->itemState & ODS_SELECTED ?
                     EDGE_SUNKEN : EDGE_RAISED ), BF_RECT);
@@ -436,7 +467,7 @@ DrawEdge(lpdis->hDC,&lpdis->rcItem,EDGE_ETCHED,BF_RECT);
 		break;
 		case IDC_TARGET_SPLINE_TOGGLE:
                 spline = SplineList.Get(lookAtPath);
-                itoa(lookAtPath , text, 10);
+                sprintf_s(text, "%d", lookAtPath);
 //                GetTextExtentPoint32(lpdis->hDC, text, strlen(text), &size);
                 SetTextColor(lpdis->hDC, RGB(0, 0, 0));
 
@@ -446,18 +477,17 @@ DrawEdge(lpdis->hDC,&lpdis->rcItem,EDGE_ETCHED,BF_RECT);
 				else
 					SetBkColor(lpdis->hDC,RGB(0,255,0));
 
-	ExtTextOut(lpdis->hDC,lpdis->rcItem.left+3,lpdis->rcItem.top,ETO_CLIPPED|ETO_OPAQUE,&lpdis->rcItem,text,strlen(text),NULL);
+	ExtTextOut(lpdis->hDC,lpdis->rcItem.left+3,lpdis->rcItem.top,ETO_CLIPPED|ETO_OPAQUE,&lpdis->rcItem,text,(UINT)strlen(text),NULL);
                 DrawEdge(lpdis->hDC, &lpdis->rcItem,
                     (lpdis->itemState & ODS_SELECTED ?
                     EDGE_SUNKEN : EDGE_RAISED ), BF_RECT);
 		break;
 		case IDC_CUR_PATH_TEXT:
-			itoa(currentSpline, text, 10);
-			sprintf(text,"Cur:%i",currentSpline);
+			sprintf_s(text,"Cur:%i",currentSpline);
 				if(spline)
 					SetBkColor(lpdis->hDC, RGB(spline->Red * 255, spline->Green * 255, spline->Blue *255));
 
-	ExtTextOut(lpdis->hDC,lpdis->rcItem.left+3,lpdis->rcItem.top,ETO_CLIPPED|ETO_OPAQUE,&lpdis->rcItem,text,strlen(text),NULL);
+	ExtTextOut(lpdis->hDC,lpdis->rcItem.left+3,lpdis->rcItem.top,ETO_CLIPPED|ETO_OPAQUE,&lpdis->rcItem,text,(UINT)strlen(text),NULL);
 	DrawEdge(lpdis->hDC,&lpdis->rcItem,EDGE_BUMP	,BF_RECT);
 		break;
 		default:
@@ -500,14 +530,14 @@ DrawEdge(lpdis->hDC,&lpdis->rcItem,EDGE_ETCHED,BF_RECT);
 			case ID_NEW_PROJECT://both toolbar and menu
 				if(SplineList.GetNumObjs()>0)
 				{
-					if(IDNO == MessageBox(hWnd,"Current work will be erase if you continue.\n¿Continue?","Warning",MB_YESNO|MB_ICONWARNING))
+					if(IDNO == MessageBox(hWnd,"Current work will be erased if you continue.\n\xBF" "Continue?","Warning",MB_YESNO|MB_ICONWARNING))
 						return TRUE;
 				}
 				//
 				SplineList.DeleteObjList();
 				currentSpline = lookAtPath = -1;
 				cameraMode = CAM_FREE;
-				SplineFileName[0]= NULL;
+				SplineFileName[0]= '\0';
 				PropList.DeleteObjList();
 				ResetOptions();
 
@@ -531,7 +561,7 @@ DrawEdge(lpdis->hDC,&lpdis->rcItem,EDGE_ETCHED,BF_RECT);
                 case ID_FILE_OPENPATH:
                 {
 					MOpenPath();
-                   
+
                 }
                 return TRUE;
 
@@ -599,7 +629,7 @@ DrawEdge(lpdis->hDC,&lpdis->rcItem,EDGE_ETCHED,BF_RECT);
                     InvalidateRect(g_hToolBar, 0, 0);
                     SetFocus(hWnd);
 					return TRUE;
-				
+
                 case IDC_TARGET_SPLINE_TOGGLE://IDC_COLOR2: from toolbar
                 {
 					if(SplineList.GetNumObjs()>0){
@@ -739,7 +769,8 @@ DrawEdge(lpdis->hDC,&lpdis->rcItem,EDGE_ETCHED,BF_RECT);
             int iLoop;
             if(g_iNumChild)                                      // If there are any children
             {
-                for(iLoop = 0; iLoop < g_iNumChild; iLoop++)     // Send all children the WM_CLOSE to free up their DC and RC
+                // Children can sit anywhere in the array and g_iNumChild drops as each one closes
+                for(iLoop = 0; iLoop < g_iMaxChild; iLoop++)     // Send all children the WM_CLOSE to free up their DC and RC
                 {
 					if(g_child[iLoop].bActive)
                     SendMessage(g_child[iLoop].hWnd, WM_CLOSE, 0, 0);
@@ -754,7 +785,7 @@ DrawEdge(lpdis->hDC,&lpdis->rcItem,EDGE_ETCHED,BF_RECT);
         break;
 
         case WM_DESTROY:
-					
+			splShutdownOGL();	//free textures/models and the rendering context while the DC is valid
             PostQuitMessage(0);
         break;
 
@@ -792,22 +823,22 @@ void ProcessInput(int iLoop)
 
                     if (key['Q'] && released_key['Q'] == 0)
                     {
-                        
+
                         Color[0] = light[currentLight].Ambient[0];
                         Color[1] = light[currentLight].Ambient[1];
                         Color[2] = light[currentLight].Ambient[2];
 						crColor = RGB(255*Color[0],255*Color[1],255*Color[2]);
 						DoCommonGetColor("Choose Ambient Color",&crColor);
-						Color[0] =  GetRValue(crColor)/255;
-						Color[1] =  GetGValue(crColor)/255;
-						Color[2] =  GetBValue(crColor)/255;
+						Color[0] =  GetRValue(crColor)/255.0f;
+						Color[1] =  GetGValue(crColor)/255.0f;
+						Color[2] =  GetBValue(crColor)/255.0f;
                         key['Q'] = 0;
-                        SetCursorPos(screen.right * 0.5, screen.bottom * 0.5);
+                        SetCursorPos(screen.right / 2, screen.bottom / 2);
                         light[currentLight].Ambient[0] = Color[0];
                         light[currentLight].Ambient[1] = Color[1];
                         light[currentLight].Ambient[2] = Color[2];
                         light[currentLight].Update();
-                        
+
                     }
 
                     if (!key['Q'])
@@ -815,22 +846,22 @@ void ProcessInput(int iLoop)
 
                     if (key['W'] && released_key['W'] == 0)
                     {
-                      
+
                         Color[0] = light[currentLight].Diffuse[0];
                         Color[1] = light[currentLight].Diffuse[1];
                         Color[2] = light[currentLight].Diffuse[2];
 						crColor = RGB(255*Color[0],255*Color[1],255*Color[2]);
 						DoCommonGetColor("Choose Diffuse Color",&crColor);
-						Color[0] =  GetRValue(crColor)/255;
-						Color[1] =  GetGValue(crColor)/255;
-						Color[2] =  GetBValue(crColor)/255;
+						Color[0] =  GetRValue(crColor)/255.0f;
+						Color[1] =  GetGValue(crColor)/255.0f;
+						Color[2] =  GetBValue(crColor)/255.0f;
                         key['W'] = 0;
-                        SetCursorPos(screen.right * 0.5, screen.bottom * 0.5);
+                        SetCursorPos(screen.right / 2, screen.bottom / 2);
                         light[currentLight].Diffuse[0] = Color[0];
                         light[currentLight].Diffuse[1] = Color[1];
                         light[currentLight].Diffuse[2] = Color[2];
                         light[currentLight].Update();
-                        
+
                     }
 
                     if (!key['W'])
@@ -838,22 +869,22 @@ void ProcessInput(int iLoop)
 
                     if (key['E'] && released_key['E'] == 0)
                     {
-                        
+
                         Color[0] = light[currentLight].Specular[0];
                         Color[1] = light[currentLight].Specular[1];
                         Color[2] = light[currentLight].Specular[2];
 						crColor = RGB(255*Color[0],255*Color[1],255*Color[2]);
 						DoCommonGetColor("Choose Specular Color",&crColor);
-						Color[0] =  GetRValue(crColor)/255;
-						Color[1] =  GetGValue(crColor)/255;
-						Color[2] =  GetBValue(crColor)/255;
+						Color[0] =  GetRValue(crColor)/255.0f;
+						Color[1] =  GetGValue(crColor)/255.0f;
+						Color[2] =  GetBValue(crColor)/255.0f;
                         key['E'] = 0;
-                        SetCursorPos(screen.right * 0.5, screen.bottom * 0.5);
+                        SetCursorPos(screen.right / 2, screen.bottom / 2);
                         light[currentLight].Specular[0] = Color[0];
                         light[currentLight].Specular[1] = Color[1];
                         light[currentLight].Specular[2] = Color[2];
                         light[currentLight].Update();
-                
+
                     }
 
                     if (!key['E'])
@@ -862,7 +893,7 @@ void ProcessInput(int iLoop)
                     if (key['P'])
                     {
                         DoEditPathDialog();
-                        key['P'] = NULL;
+                        key['P'] = false;
                     }
 
                     if (key['S'] && released_key['S'] == 0)
@@ -920,7 +951,7 @@ void ProcessInput(int iLoop)
                     {
                         key['D'] = 0;
                         char text[BUFFER_SIZE];
-                        sprintf(text, "Delete spline number %d?", currentSpline );
+                        sprintf_s(text, "Delete spline number %d?", currentSpline );
                         int result = 0;
                         result = MessageBox(g_hMainWindow, text, "Confirm", MB_OKCANCEL | MB_ICONQUESTION);
                         if (result == IDOK)DeleteNthSpline(currentSpline);
@@ -945,8 +976,8 @@ void ProcessInput(int iLoop)
 							if(TRUE == g_bDropPoints)
 							{
 								spline = SplineList.Get(currentSpline);
-								if(spline)
-								camera[currentCamera].Position = spline->Control[spline->Control.size()-1];
+								if(spline && !spline->Control.empty())
+								camera[currentCamera].Position = spline->Control.back();
 								UprightCam();
 							}
 						}
@@ -1062,7 +1093,7 @@ void ProcessInput(int iLoop)
 
                     if (!key[VK_NUMPAD5])
                         released_key[VK_NUMPAD5] = 0;
-			
+
 
                     if (key[VK_RIGHT])
                     {
@@ -1070,7 +1101,9 @@ void ProcessInput(int iLoop)
                             if (g_child[iLoop].iType == T_3D)
 							{
 								if((CAM_AIRPLANE==cameraMode))
+								{
 									if(TRUE==g_bDropPoints)camera[currentCamera].Delta_y = 123;//[SAK] Trial -N- Error
+								}
 								else
 									camera[currentCamera].Movement_x += step;
 							}
@@ -1084,7 +1117,9 @@ void ProcessInput(int iLoop)
                             if (g_child[iLoop].iType == T_3D)
 							{
 								if((CAM_AIRPLANE==cameraMode))
+								{
 									if(TRUE==g_bDropPoints)camera[currentCamera].Delta_y = -123;
+								}
 								else
 									camera[currentCamera].Movement_x -= step;
 							}
@@ -1098,7 +1133,9 @@ void ProcessInput(int iLoop)
                             if (g_child[iLoop].iType == T_3D)
 							{
 								if((CAM_AIRPLANE==cameraMode))
+								{
 									if(TRUE==g_bDropPoints)camera[currentCamera].Delta_x = -123;
+								}
 								else
 									camera[currentCamera].Movement_y -= step;
 							}
@@ -1110,23 +1147,27 @@ void ProcessInput(int iLoop)
                     {
                         if (g_child[iLoop].hWnd == GetFocus())
                             if (g_child[iLoop].iType == T_3D)
-							{	
+							{
 								if((CAM_AIRPLANE==cameraMode))
-								if(TRUE==g_bDropPoints)camera[currentCamera].Delta_x = 123;
-									else
+								{
+									if(TRUE==g_bDropPoints)camera[currentCamera].Delta_x = 123;
+								}
+								else
                                 camera[currentCamera].Movement_y += step;
 							}
                             else
                                 g_child[iLoop].VerticalShift += 1.0;
                     }
-				
+
                     if (key[VK_PRIOR])//[SAK] Page Up
                     {
                         if (g_child[iLoop].hWnd == GetFocus())
                             if (g_child[iLoop].iType == T_3D)
 							{
 								if((CAM_AIRPLANE==cameraMode))
-								if(TRUE==g_bDropPoints){g_fRoll++;camera[currentCamera].Delta_z = -123;}
+								{
+									if(TRUE==g_bDropPoints){g_fRoll++;camera[currentCamera].Delta_z = -123;}
+								}
 								else
 									camera[currentCamera].Movement_z -= step;
 							}
@@ -1140,7 +1181,9 @@ void ProcessInput(int iLoop)
                             if (g_child[iLoop].iType == T_3D)
 							{
 								if((CAM_AIRPLANE==cameraMode))
-								if(TRUE==g_bDropPoints){g_fRoll--;camera[currentCamera].Delta_z = 123;}
+								{
+									if(TRUE==g_bDropPoints){g_fRoll--;camera[currentCamera].Delta_z = 123;}
+								}
 								else
 									camera[currentCamera].Movement_z += step;
 							}
@@ -1151,16 +1194,20 @@ void ProcessInput(int iLoop)
                     if (key[VK_SPACE])
                     {
                         if (g_child[iLoop].hWnd == GetFocus())
+                        {
                             if (g_child[iLoop].iType == T_3D)
+                            {
                                 if(CAM_AIRPLANE!=cameraMode)camera[currentCamera].Reset();
+                            }
                             else
                             {
                                 g_child[iLoop].VerticalShift = 0.0;
                                 g_child[iLoop].HorizontalShift = 0.0;
                                 g_child[iLoop].Zoom = 5.0;
                             }
+                        }
                     }
-					
+
                     if (key[VK_ESCAPE] || key['Q'])
                         SendMessage(g_hMainWindow,WM_CLOSE,0,0);
 }

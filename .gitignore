@@ -1,0 +1,16 @@
+# Visual Studio build output and per-user state
+bin/
+obj/
+.vs/
+*.user
+*.aps
+*.VC.db
+*.VC.opendb
+*.ipch
+
+# Written by the program at run time
+splinetst.txt
+aout.txt
+
+# Original sources are the first commit; this zip is a local copy
+_vc6_original_backup.zip

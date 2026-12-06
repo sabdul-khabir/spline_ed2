@@ -48,7 +48,7 @@ friend VECTOR operator*(GLfloat s, VECTOR& A);
 		x = in.x;
 		y = in.y;
 		z = in.z;
-//		return *this;
+//		returnÂ *this;
 		return (*this);
 	}
 };

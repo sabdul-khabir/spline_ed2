@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{6B1E2D9A-3C4F-4E8B-9A71-2F5D0C8E4B17}</ProjectGuid>
+    <RootNamespace>spline_ed2</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <!-- The program uses the ANSI (char) Win32 API throughout. -->
+    <CharacterSet>NotSet</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)obj\$(Platform)\$(Configuration)\</IntDir>
+    <!-- Run from the output folder, where the runtime assets are copied. -->
+    <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalDependencies>opengl32.lib;glu32.lib;comctl32.lib;comdlg32.lib;windowscodecs.lib;ole32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <ResourceCompile>
+      <Culture>0x0409</Culture>
+    </ResourceCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Platform)'=='Win32'">
+    <ClCompile>
+      <PreprocessorDefinitions>WIN32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+    <ResourceCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="3ds.cpp" />
+    <ClCompile Include="a_timer.cpp" />
+    <ClCompile Include="bspline.cpp" />
+    <ClCompile Include="camera.cpp" />
+    <ClCompile Include="collision.cpp" />
+    <ClCompile Include="filevec.cpp" />
+    <ClCompile Include="glFont.cpp" />
+    <ClCompile Include="HERRORS.CPP" />
+    <ClCompile Include="imageload.cpp" />
+    <ClCompile Include="light.cpp" />
+    <ClCompile Include="math.cpp" />
+    <ClCompile Include="matrix.cpp" />
+    <ClCompile Include="Obj.cpp" />
+    <ClCompile Include="object.cpp" />
+    <ClCompile Include="polygon.cpp" />
+    <ClCompile Include="quat.cpp" />
+    <ClCompile Include="splchild.cpp" />
+    <ClCompile Include="splcvector.cpp" />
+    <ClCompile Include="spldialogs.cpp" />
+    <ClCompile Include="splgeneral.cpp" />
+    <ClCompile Include="splGLWindows.cpp" />
+    <ClCompile Include="spline_ed2.cpp" />
+    <ClCompile Include="splOGL.cpp" />
+    <ClCompile Include="texture.cpp" />
+    <ClCompile Include="vector.cpp" />
+    <ClCompile Include="vertex.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="3ds.h" />
+    <ClInclude Include="a_timer.h" />
+    <ClInclude Include="bspline.h" />
+    <ClInclude Include="camera.h" />
+    <ClInclude Include="COBJLIST.H" />
+    <ClInclude Include="collision.h" />
+    <ClInclude Include="common3d.h" />
+    <ClInclude Include="filevec.h" />
+    <ClInclude Include="glfont.h" />
+    <ClInclude Include="HERRORS.H" />
+    <ClInclude Include="imageload.h" />
+    <ClInclude Include="light.h" />
+    <ClInclude Include="matrix.h" />
+    <ClInclude Include="Obj.h" />
+    <ClInclude Include="object.h" />
+    <ClInclude Include="polygon.h" />
+    <ClInclude Include="quat.h" />
+    <ClInclude Include="resource.h" />
+    <ClInclude Include="resource.rh" />
+    <ClInclude Include="sglobals.h" />
+    <ClInclude Include="smath.h" />
+    <ClInclude Include="spl_types.h" />
+    <ClInclude Include="splchild.h" />
+    <ClInclude Include="splcvector.h" />
+    <ClInclude Include="spldialogs.h" />
+    <ClInclude Include="splgeneral.h" />
+    <ClInclude Include="splGLWindows.h" />
+    <ClInclude Include="spline_ed.h" />
+    <ClInclude Include="splOGL.h" />
+    <ClInclude Include="splPropList.h" />
+    <ClInclude Include="splSplineList.h" />
+    <ClInclude Include="texture.h" />
+    <ClInclude Include="vector.h" />
+    <ClInclude Include="vertex.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Script1.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="childicon.ico" />
+    <Image Include="icon.ico" />
+    <Image Include="toolbar1.bmp" />
+  </ItemGroup>
+  <!-- Runtime data the program loads by relative path; copied next to the .exe on build. -->
+  <ItemGroup>
+    <CopyFileToFolders Include="assets\box.obj" />
+    <CopyFileToFolders Include="assets\dome.obj" />
+    <CopyFileToFolders Include="assets\fire.tga" />
+    <CopyFileToFolders Include="assets\halo.tga" />
+    <CopyFileToFolders Include="assets\roman.glf" />
+    <CopyFileToFolders Include="assets\sky.PNG" />
+    <CopyFileToFolders Include="assets\tile.tga" />
+    <CopyFileToFolders Include="sky.bmp" />
+    <CopyFileToFolders Include="geoball4.3ds" />
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="ReadMe.txt" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <share.h>	//_fsopen sharing modes
 #include <gl\gl.h>
 #include <gl\glu.h>
 #include <stdio.h>
@@ -10,6 +11,7 @@
 #pragma hdrstop
 //ed sak
 extern HWND g_hMainWindow;
+extern const char* GetGoodPath(const char* sname);	//splgeneral.cpp
 
 TEXTURE::TEXTURE()
 {
@@ -21,7 +23,8 @@ TEXTURE::~TEXTURE()
 
 bool TEXTURE::LoadTGA()
 {
-	return this->LoadTGA(GL_LINEAR_MIPMAP_LINEAR, GL_LINEAR_MIPMAP_LINEAR, GL_CLAMP, GL_CLAMP, 1);
+	//GL_LINEAR is the best magnification filter (mipmap filters only apply to minification)
+	return this->LoadTGA(GL_LINEAR, GL_LINEAR_MIPMAP_LINEAR, GL_CLAMP, GL_CLAMP, 1);
 }
 
 bool TEXTURE::LoadTGA(GLenum MagFilter, GLenum MinFilter, GLenum WrapS, GLenum WrapT, bool MipMap)
@@ -33,7 +36,9 @@ bool TEXTURE::LoadTGA(GLenum MagFilter, GLenum MinFilter, GLenum WrapS, GLenum W
     GLuint  imageSize;                                                      // Used To Store The Image Size When Setting Aside Ram
     GLuint  temp;                                                           // Temporary Variable
     GLuint  type=GL_RGBA;                                                   // Set The Default GL Mode To RBGA (32 BPP)
-    FILE *file = fopen(TexName, "rb");                                      // Open The TGA Fi
+    FILE *file = NULL;
+    const char* path = GetGoodPath(TexName);                                // Find the file (e.g. next to the .exe)
+    file = _fsopen(path ? path : TexName, "rb", _SH_DENYNO);    // Open The TGA File
     if( file==NULL ||                                                       // Does File Even Exist?
     fread(TGAcompare,1,sizeof(TGAcompare),file)!=sizeof(TGAcompare) ||      // Are There 12 Bytes To Read?
     memcmp(TGAheader,TGAcompare,sizeof(TGAheader))!=0               ||      // Does The Header Match What We Want?

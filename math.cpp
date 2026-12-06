@@ -213,13 +213,13 @@ VECTOR CrossVector(VECTOR vec1, VECTOR vec2)
     /*
     Cross Product of Two Vectors.
 
-    a × b = ( a.y * b.z - a.z * b.y,
+    a Ã— b = ( a.y * b.z - a.z * b.y,
 
     a.z * b.x - a.x * b.z,
 
     a.x * b.y - a.y * b.x )
 
-    | a × b | = |a| * |b| * sin(ø)
+    | a Ã— b | = |a| * |b| * sin(Ã¸)
     */
   	VECTOR vec3;
   	vec3.x = vec1.y * vec2.z - vec1.z * vec2.y;
@@ -310,8 +310,8 @@ QUAT MultQuat(QUAT q1, QUAT q2)
     /*
     Multiplication of two Quarternions.
 
-    qq´ = [ww´ - v · v´, v x v´ + wv´ +w´v]
-    ( · is vector dot product and x is vector cross product )
+    qqÂ´ = [wwÂ´ - v Â· vÂ´, v x vÂ´ + wvÂ´ +wÂ´v]
+    ( Â· is vector dot product and x is vector cross product )
     */
   	QUAT q3;
   	VECTOR vectorq1;

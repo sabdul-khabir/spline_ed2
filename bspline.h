@@ -3,20 +3,20 @@
 #ifndef SplineH
 #define SplineH
 #include <stdio.h>	//pull in FILE struct
+#include <vector>
 #include "vector.h"
-#include "qvector.h"
 
 class SPLINE
 {
 public:
-  	SPLINE(){}
-	DWORD Id;		//for linked list 
+  	SPLINE():Id(0),next(NULL),Degree(3),NumPoints(100),StartTime(0),EndTime(0),Speed(1.0f),
+		CopyOfStartTime(0),CopyOfEndTime(0),Active(true),Repeat(true),Red(1.0f),Green(1.0f),Blue(1.0f),iDrawType(0){}
+	DWORD Id;		//for linked list
 	SPLINE* next;	//for linked list
 	int Degree;                   // the degree of the polynomial plus 1
 	int NumPoints;                // number of points to output      *not used in bsplinepoint()
-	//[SAK] I think we'll leave this as is instead of using STL type  continers
-	qvector<VECTOR> Control;
-	qvector<VECTOR> Output;
+	std::vector<VECTOR> Control;
+	std::vector<VECTOR> Output;
 	GLfloat StartTime;            // start of spline movement        *used in bsplinepoint()
 	GLfloat EndTime;              // end of spline movement          *used in bsplinepoint()
 	GLfloat Speed;					//[SAK]units per second

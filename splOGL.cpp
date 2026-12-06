@@ -13,6 +13,7 @@
 #include "smath.h"
 #include "splglwindows.h"
 #include "splgeneral.h"
+#include "a_timer.h"
 
 void splInitOGLContext(void)
 {
@@ -39,17 +40,17 @@ GLvoid SetSplines();
 //Only one-time initializations should be in here
 int splInitOGL(GLsizei Width, GLsizei Height)
 {
-    ApplicationStartTime = (GLfloat)GetTickCount();
+    ResetAppTime();	//time zero for spline animation
     SetGLProperties();
     SetGLMaterial();
-    SetGLLighting();							
+    SetGLLighting();
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     SetGLWorld();
     SetGLCamera();
 	SetGLSky();
 	sphere = gluNewQuadric();      // sphere for control point selection
     SetSplines();                              // Create/Load splines from data file
-	SplineFileName[0] = NULL;
+	SplineFileName[0] = '\0';
 	g_fGridColor[0]=0.0f;//set initial grid color
 	g_fGridColor[1]=1.0f;
 	g_fGridColor[2]=0.0f;
@@ -62,8 +63,10 @@ int splInitOGL(GLsizei Width, GLsizei Height)
         g_child[loop].VerticalShift = 0.0;
     }
 
-    // Create the font texture
-    glFontCreate(&myFont, "roman.glf", 4);
+    // Create the font texture (looked up like the other data files, e.g. next to the .exe)
+	const char* fontPath = GetGoodPath("roman.glf");
+    if(!glFontCreate(&myFont, fontPath ? fontPath : "roman.glf", 0))
+		TRACE("Unable to load the font roman.glf");
 
     if (!SetGLTexture())
         return 0;
@@ -94,12 +97,37 @@ void ReleaseGLSky(void)//to be called at shutdown
 
 	g_pSkyDome = g_pSkyBox = NULL;
 	g_SkyTexture = 0xFFFFFFFF;
-	strcpy(g_SkyName,"");
+	g_SkyName[0] = '\0';
+}
+//Releases everything that lives in the OpenGL context, then the context itself.
+//Called from the main window's WM_DESTROY, while its device context is still valid.
+void splShutdownOGL(void)
+{
+	if(g_hRC)
+	{
+		wglMakeCurrent(g_hDC, g_hRC);
+		PropList.DeleteObjList();	//model textures
+		ReleaseGLSky();
+		glFontDestroy(&myFont);
+		if(sphere)
+		{
+			gluDeleteQuadric(sphere);
+			sphere = NULL;
+		}
+		wglMakeCurrent(NULL, NULL);
+		wglDeleteContext(g_hRC);
+		g_hRC = NULL;
+	}
+	if(g_hDC)
+	{
+		ReleaseDC(g_hMainWindow, g_hDC);
+		g_hDC = NULL;
+	}
 }
 void DrawGLSkyModel(t3DModel* pModel);
 void DrawGLSky(void)
 {
-	
+
 	switch(g_eSkyType){
 	case TSKY_BOX:
 		if(NULL == g_pSkyBox)return;
@@ -118,7 +146,7 @@ void DrawGLSky(void)
 //A more general RenderModel() would allow us to use it to render the sky dome/box
 void DrawGLSkyModel(t3DModel* pModel)
 {
-GLboolean bWasOn,bWasTex; 
+GLboolean bWasOn,bWasTex;
 
 	//Push some settings
 		glGetBooleanv(GL_LIGHTING ,&bWasOn);
@@ -127,10 +155,10 @@ GLboolean bWasOn,bWasTex;
 	//glDisable(GL_DEPTH_TEST);
     //glDisable(GL_CULL_FACE);
 	glDisable(GL_LIGHTING);
-	// I am going to attempt to explain what is going on below up here as not to clutter the 
-	// code below.  We have a model that has a certain amount of objects and textures.  We want 
+	// I am going to attempt to explain what is going on below up here as not to clutter the
+	// code below.  We have a model that has a certain amount of objects and textures.  We want
 	// to go through each object in the model, bind it's texture map to it, then render it.
-	// To render the current object, we go through all of it's faces (Polygons).  
+	// To render the current object, we go through all of it's faces (Polygons).
 	// What is a face you ask?  A face is just (in this case) a triangle of the object.
 	// For instance, a cube has 12 faces because each side has 2 triangles.
 	// You might be thinking.  Well, if there are 12 faces in a cube, that makes
@@ -156,7 +184,7 @@ GLboolean bWasOn,bWasTex;
 
 		// Get the current object that we are displaying
 		t3DObject *pObject = &pModel->pObject[i];
-			
+
 		// Check to see if this object has a texture map, if so bind the texture to it.
 		if(pObject->bHasTexture) {
 
@@ -188,10 +216,10 @@ GLboolean bWasOn,bWasTex;
 				{
 					// Get the index for each point of the face
 					int index = pObject->pFaces[j].vertIndex[whichVertex];
-			
+
 					// Give OpenGL the normal for this vertex.
 					glNormal3f(pObject->pNormals[ index ].x, pObject->pNormals[ index ].y, pObject->pNormals[ index ].z);
-				
+
 					// If the object has a texture associated with it, give it a texture coordinate.
 					if(pObject->bHasTexture) {
 
@@ -202,11 +230,11 @@ GLboolean bWasOn,bWasTex;
 					} else {
 
 						// Make sure there is a valid material/color assigned to this object.
-						// You should always at least assign a material color to an object, 
+						// You should always at least assign a material color to an object,
 						// but just in case we want to check the size of the material list.
 						// if the size is at least one, and the material ID != -1,
 						// then we have a valid material.
-						if(pModel->pMaterials.size() && pObject->materialID >= 0) 
+						if(pModel->pMaterials.size() && pObject->materialID >= 0)
 						{
 							// Get and set the color that the object is, since it must not have a texture
 							BYTE *pColor = pModel->pMaterials[pObject->materialID].color;
@@ -277,7 +305,7 @@ GLvoid SetGLLighting()         // Loop through and reset all the lights
     glEnable(GL_LIGHTING);
     int temp;
     for (temp = 0; temp < numLights; temp++)
-    {        
+    {
 		light[temp].LightNumber = temp;
         light[temp].Reset();	//materials and stuff are reset(LightNumber needs to be set)
 	    light[temp].Positional = TRUE;
@@ -478,19 +506,19 @@ GLvoid SetGLMaterial()
 int SetGLTexture()
 {
 	glEnable(GL_TEXTURE_2D);
-	sprintf(texture[0].TexName, "%s", "tile.tga");
+	strcpy_s(texture[0].TexName, "tile.tga");
 	if (!texture[0].LoadTGA())
 	{
 		MessageBox(g_hMainWindow,"Failed to load tile.tga","Error",MB_OK|MB_ICONERROR);
 		return FALSE;
 	}
-	sprintf(texture[1].TexName, "%s", "halo.tga");
+	strcpy_s(texture[1].TexName, "halo.tga");
 	if (!texture[1].LoadTGA())
 	{
 		MessageBox(g_hMainWindow,"Failed to load halo image","Error",MB_OK|MB_ICONERROR);
 		return FALSE;
 	}
-	sprintf(texture[2].TexName, "%s", "fire.tga");
+	strcpy_s(texture[2].TexName, "fire.tga");
 	if (!texture[2].LoadTGA())
 	{
 		MessageBox(g_hMainWindow,"Failed to load fire image","Error",MB_OK|MB_ICONERROR);
@@ -650,7 +678,7 @@ GLvoid DrawBillboards()
     }
 }
 extern BOOL g_bDropPoints;
-GLvoid DrawText()
+GLvoid DrawGLText()
 {
     glBlendFunc(GL_ONE,  GL_ONE_MINUS_SRC_ALPHA) ;
     glDisable(GL_LIGHTING);
@@ -664,7 +692,7 @@ GLvoid DrawText()
 
     glFontTextOut("Spline_Ed", -37, 27, -70);
 
-    sprintf(text, "FPS = %d", fps);
+    sprintf_s(text, "FPS = %d", fps);
     glFontTextOut(text, -52, 34, -100);
 
 	if(CAM_AIRPLANE==cameraMode  )

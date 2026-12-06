@@ -45,7 +45,7 @@
 	cl.AddToObjList(newcorn,NULL);
 	...Later, at the end...
 	cl.DeleteObjList();//we destroy all corn explicitly here
-	
+
 */
 //MSVC has no __rtti tags ?
 template <class T>
@@ -151,9 +151,9 @@ void AddToObjList(T* ObjToAdd,DWORD* setID)
    	ObjToAdd->Id = GetFreeObjID();
    else
      ObjToAdd->Id = *setID;
-     
+
    dwNumObjPool++;
-   
+
 	if(mem_head == NULL) //_cur would be NULL also
    	{
       	mem_head = ObjToAdd;
@@ -174,7 +174,7 @@ void AddToObjList(T* ObjToAdd,DWORD* setID)
 //[SAK] Added December 22, 2002
 void Insert(T* ObjToAdd)
 {
-	AddToObjList(ObjToAdd);
+	AddToObjList(ObjToAdd,NULL);
 }
 /*--------------------------------------------------------
 Function:
@@ -186,7 +186,7 @@ T* GetObj(DWORD number)
 T* tempobj;
 
 	dwLastNth = 0;
-   
+
 	tempobj = mem_head;
 	while(tempobj != NULL)
 		{
@@ -223,7 +223,7 @@ DWORD x = 0;
    }
    const T* operator[](unsigned int n)const
    {
-   	return GetNthObj(n);
+   	return const_cast<cObjList*>(this)->GetNthObj(n);
    }
 /*--------------------------------------------------------
 Function:
@@ -248,7 +248,7 @@ BOOL match;
 			if(match == FALSE)return x; //no match was found for number x
 		}
 
-	return NULL;
+	return 0;
 }
 };
 //#pragma option -w.inl

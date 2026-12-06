@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <share.h>	//_fsopen sharing modes
 #include <gl\gl.h>
 #include <gl\glu.h>
 #include <stdio.h>
@@ -19,6 +20,10 @@
 #include "object.h"
 #include "splgeneral.h"
 #include "splOGL.h"
+#include "a_timer.h"
+#include "imageload.h"
+#include <ctype.h>
+#include <string>
 
 ///FLAGS FOR LOADING AND CREATING TEXTURES
 #define F_WRAP 1   	//Repeating or clamped texture mapping
@@ -50,14 +55,14 @@ void CheckWIN32Errors(void)
 
  DWORD err = GetLastError();
 
-	FormatMessage( 
+	FormatMessage(
 		FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM,
 		NULL,
 		err,
 		MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), // Default language
 		(LPTSTR) &lpMsgBuf,
 		0,
-		NULL 
+		NULL
 		);
 
 // Display the string.
@@ -66,14 +71,14 @@ TRACE("ERROR:%s CODE:%lu",(char*)lpMsgBuf,err);
 // Free the buffer.
 LocalFree( lpMsgBuf );
 }
-void CheckGLErrors(char *file,int line)
+void CheckGLErrors(const char *file,int line)
 {
 int en;
 
    en = glGetError();
 
    if(GL_NO_ERROR != en){
-   
+
    TRACE("CheckGLErrors()--FILE:%s LINE:%i",file,line);
 
    switch(en){
@@ -178,6 +183,10 @@ VECTOR in;
 		fread(&in,sizeof(VECTOR),1,fp);
 		Output.push_back(in);
 	}
+	//Start the path's animation now (these work values are not stored in the file)
+	float totaltime = EndTime - StartTime;
+	CopyOfStartTime = GetAppTimeMs();
+	CopyOfEndTime = CopyOfStartTime + totaltime;
 	return false;
 }
 bool SPLINE::SaveSpline(FILE* fp)
@@ -198,18 +207,18 @@ fwrite(&Green,sizeof(GLfloat),1,fp);
 fwrite(&Blue,sizeof(GLfloat),1,fp);
 fwrite(&iDrawType,sizeof(int),1,fp);
 
-	
-	num = Control.size();
+
+	num = (int)Control.size();
 	fwrite(&num,sizeof(int),1,fp);
-	num = Output.size();
+	num = (int)Output.size();
 	fwrite(&num,sizeof(int),1,fp);
 
-num = Control.size();
+num = (int)Control.size();
 int i;
 	for(i = 0;i < num;i++)
 		fwrite(&(Control[i]),sizeof(VECTOR),1,fp);
 
-num = Output.size();
+num = (int)Output.size();
 	for(i = 0;i < num;i++)
 		fwrite(&(Output[i]),sizeof(VECTOR),1,fp);
 
@@ -227,7 +236,7 @@ GLvoid AddSpline(int iType,int iNumRand,bool bGenRand)
     spline2->StartTime = 5000;
     spline2->EndTime = 25000;
 	float totaltime = spline2->EndTime - spline2->StartTime;
-    spline2->CopyOfStartTime = (GLfloat)GetTickCount() - ApplicationStartTime;//spline2->StartTime;
+    spline2->CopyOfStartTime = GetAppTimeMs();//spline2->StartTime;
     spline2->CopyOfEndTime = spline2->CopyOfStartTime + totaltime;//spline2->EndTime;
 	//Times are in milliseconds (1/1000th of a second)
 	//
@@ -239,7 +248,7 @@ GLvoid AddSpline(int iType,int iNumRand,bool bGenRand)
 	spline2->iDrawType = iType;
 
 	if(true == bGenRand){
-		double dist = 0;	
+		double dist = 0;
 		for (int loop = 0; loop < iNumRand; loop++)
 		{
 			VECTOR randpnt;
@@ -255,7 +264,7 @@ GLvoid AddSpline(int iType,int iNumRand,bool bGenRand)
 		spline2->Speed =dist/((spline2->EndTime - spline2->StartTime)/1000);//rough estimate
 	}
 
-  
+
     SplineList.Insert(spline2);       //Insert spline in linked list
 	currentSpline = SplineList.GetNumObjs()-1;
 
@@ -301,22 +310,21 @@ char TempOpenName[_MAX_PATH];
 	if(FALSE == s_lRes)return;
 
 
-	fp = fopen(TempOpenName,"rb");
-	if(NULL == fp){MessageBox(g_hMainWindow,"File not found","Error",MB_OK|MB_ICONERROR);return;}
+	if((fp = _fsopen(TempOpenName, "rb", _SH_DENYNO)) == NULL){MessageBox(g_hMainWindow,"File not found","Error",MB_OK|MB_ICONERROR);return;}
 
-	fread(&staticFHEADER,sizeof(SPOFILEHEADER), 1,fp);
-
-	if(staticFHEADER.sig_int != sig_int)
+	if(fread(&staticFHEADER,sizeof(SPOFILEHEADER), 1,fp) != 1 || staticFHEADER.sig_int != sig_int)
 	{
+		fclose(fp);
 		MessageBox(g_hMainWindow,"Not a spline file","File Error",MB_OK);
 		return;
 	}
 	if(staticFHEADER.major != VER_MAJOR || staticFHEADER.minor!= VER_MINOR)
 	{
+		fclose(fp);
 		MessageBox(g_hMainWindow,"Incorrect Version","File Error",MB_OK);
 		return;
 	}
-	strcpy(SplineFileName,TempOpenName);
+	strcpy_s(SplineFileName,TempOpenName);
 	num  = staticFHEADER.numSplines;
 
 	SplineList.DeleteObjList();	//Is this already called earlier in the flow?If it was, it shouldn't have been
@@ -329,7 +337,7 @@ char TempOpenName[_MAX_PATH];
 
 
 	fclose(fp);
-	
+
 	LoadPathOptions2();
 	UpdateMainMenu();
 	InvalidateRect(g_hToolBar, 0, 0);
@@ -343,17 +351,16 @@ void MSavePath(void)
 FILE* fp;
 int num,i;
 
-	if(NULL == SplineFileName[0]){MSaveAsPath();return;}
+	if('\0' == SplineFileName[0]){MSaveAsPath();return;}
 
 
-	fp = fopen(SplineFileName,"wb");
-	if(NULL == fp){MessageBox(g_hMainWindow,"Unable to open save file","Save Error",MB_OK);return;}
+	if((fp = _fsopen(SplineFileName, "wb", _SH_DENYNO)) == NULL){MessageBox(g_hMainWindow,"Unable to open save file","Save Error",MB_OK);return;}
 
 
 	num = SplineList.GetNumObjs();
 	staticFHEADER.major = VER_MAJOR;
 	staticFHEADER.minor = VER_MINOR;
-	staticFHEADER.numSplines = num;
+	staticFHEADER.numSplines = (unsigned short)num;
 	staticFHEADER.sig_int = sig_int;
 	fwrite(&staticFHEADER,sizeof(SPOFILEHEADER),1,fp);
 
@@ -378,7 +385,7 @@ char buf[64];
 		GetDefaultWorkspaceFileName();
 
 
-	fp = fopen(s_lName,"wt");
+	fp = _fsopen(s_lName, "wt", _SH_DENYNO);
 
 	if(NULL == fp && false == bGetNewName){SavePathOptions(true);return; }
 	if(NULL == fp)return;
@@ -388,7 +395,7 @@ char buf[64];
 	fprintf(fp,"GridStep	=%5.5f\n",g_fGridStep);
 	fprintf(fp,"GridColor	=%5.5f %5.5f %5.5f\n",g_fGridColor[0],g_fGridColor[1],g_fGridColor[2]);
 	fprintf(fp,"[SKY OPTIONS]\n");
-	(g_eSkyType == TSKY_NONE)?(strcpy(buf,"NONE")):((g_eSkyType == TSKY_DOME)?(strcpy(buf,"DOME")):(strcpy(buf,"BOX")));
+	strcpy_s(buf,(g_eSkyType == TSKY_NONE)?"NONE":((g_eSkyType == TSKY_DOME)?"DOME":"BOX"));
 	fprintf(fp,"SkyType		= %s\n",buf);
 	fprintf(fp,"SkyName		= %s\n",g_SkyName);
 	fprintf(fp,"[LIGHT OPTIONS]\n");
@@ -397,7 +404,7 @@ char buf[64];
 	{
 		fprintf(fp,"LightPosition	= %5.5f %5.5f %5.5f %5.5f\n",light[loop].Position.x,light[loop].Position.y,light[loop].Position.z,(GLfloat)light[loop].Positional);
 		fprintf(fp,"LightActive		= %s\n",(light[loop].bActive)?("TRUE"):("FALSE"));
-		fprintf(fp,"LightColor		= %5.5f %5.5f %5.5f %5.5f\n",light[loop].Diffuse[0],light[loop].Diffuse[1],light[loop].Diffuse[2],light[loop].Diffuse[3]);	
+		fprintf(fp,"LightColor		= %5.5f %5.5f %5.5f %5.5f\n",light[loop].Diffuse[0],light[loop].Diffuse[1],light[loop].Diffuse[2],light[loop].Diffuse[3]);
 	}
 
 	fprintf(fp,"[APPLACEMENT OPTIONS]\n");
@@ -414,7 +421,7 @@ int i;
 	{
 		t3DModel* pModel;
 		pModel = PropList.GetNthObj(i);
-		
+
 		fprintf(fp,"Name=%s\n",pModel->strName);
 		fprintf(fp,"Translate	=%5.5f %5.5f %5.5f\n",pModel->translate.x,pModel->translate.y,pModel->translate.z);
 		fprintf(fp,"Rotate		=%5.5f %5.5f %5.5f\n",pModel->rotate.x,pModel->rotate.y,pModel->rotate.z);
@@ -432,6 +439,7 @@ BOOL GetNInts(char* str,int *res,int n )
 {
 char* pstr;
 char* ptok;
+char* context = NULL;
 int cnt = 0;
 
 	pstr = strchr(str,'=');
@@ -439,12 +447,12 @@ int cnt = 0;
 
 	pstr++;	//go pass equal sign
 
-	ptok = strtok(pstr,seps);//
+	ptok = strtok_s(pstr,seps,&context);//
 
 	while(NULL!=ptok)
 	{
-		res[cnt] = atoi(ptok);
-		ptok = strtok(NULL,seps);
+		if(cnt < n)res[cnt] = atoi(ptok);	//never write past the caller's n values
+		ptok = strtok_s(NULL,seps,&context);
 		cnt++;
 	}
 	if(cnt != n)TRACE("ERROR IN GetNInts");//could be a low or high count which make it bad
@@ -454,6 +462,7 @@ BOOL GetNFloats(char* str,GLfloat *res,int n)
 {
 char* pstr;
 char* ptok;
+char* context = NULL;
 int cnt = 0;
 
 	pstr = strchr(str,'=');
@@ -461,18 +470,18 @@ int cnt = 0;
 
 	pstr++;	//go pass equal sign
 
-	ptok = strtok(pstr,seps);//
+	ptok = strtok_s(pstr,seps,&context);//
 
 	while(NULL!=ptok)
 	{
-		res[cnt] = atof(ptok);
-		ptok = strtok(NULL,seps);
+		if(cnt < n)res[cnt] = (GLfloat)atof(ptok);	//never write past the caller's n values
+		ptok = strtok_s(NULL,seps,&context);
 		cnt++;
 	}
 	if(cnt != n)TRACE("ERROR IN GetNFloats");//could be a low or high count which make it bad
 return TRUE;
 }
-BOOL Get1String(const char* str,char* res)
+BOOL Get1String(char* str,char* res,size_t resSize)
 {
 char* pstr;
 char* pNew;
@@ -481,17 +490,14 @@ char* pNew;
 	if(NULL == pstr)return FALSE;
 	pstr++;
 
-	while(isspace(*pstr))pstr++;
+	while(isspace((unsigned char)*pstr))pstr++;
 
 	//strtok(pstr," "); won't work with name that have gaps
 	pNew = strrchr(pstr,'\n');//kill the newline character
 	if(pNew)
-		*pNew = NULL;
+		*pNew = '\0';
 //NOTE: The invisible newline was preventing the file from loading using fopen (problem)
-	strcpy(res,pstr);
-int len = strlen(res);
-
-	res[len] = NULL;
+	strncpy_s(res,resSize,pstr,_TRUNCATE);
 
 return TRUE;
 }
@@ -502,14 +508,13 @@ char buf[_MAX_PATH];
 char buf2[_MAX_PATH];
 //char strE[8];
 //int  temp[4];
-flushall();
+_flushall();
 	GetDefaultWorkspaceFileName();
 
 
 	ResetOptions();
 
-	fp = fopen(s_lName,"rt");
-	if(NULL == fp)return;
+	if((fp = _fsopen(s_lName, "rt", _SH_DENYNO)) == NULL)return;
 	/***Read in options***/
 
 	//skip section header
@@ -526,20 +531,21 @@ flushall();
 	fgets(buf,_MAX_PATH,fp);
 	//sky options
 	fgets(buf,_MAX_PATH,fp);
-	Get1String(buf,buf2);
+	Get1String(buf,buf2,sizeof(buf2));
 	g_eSkyType = TSKY_NONE;//default
 	if(_strnicmp(buf2,"DOME",4)==0)g_eSkyType = TSKY_DOME;
 	if(_strnicmp(buf2,"BOX",3)==0)g_eSkyType = TSKY_BOX;
 	fgets(buf,_MAX_PATH,fp);
-	Get1String(buf,g_SkyName);
+	Get1String(buf,g_SkyName,sizeof(g_SkyName));
 	LoadSkyTexture(g_SkyName);
 
 	//Skip section header
 	fgets(buf,_MAX_PATH,fp);
 	//light options
-	int nLights;
+	int nLights = 0;
 	fgets(buf,_MAX_PATH,fp);
 	GetNInts(buf,&nLights,1);
+	if(nLights > numLights)nLights = numLights;	//the light array has numLights entries
 
 	for(int loop =0;loop < nLights;loop++)
 	{
@@ -549,7 +555,7 @@ flushall();
 		GetNFloats(buf,ftemp,4);
 
 		fgets(buf,_MAX_PATH,fp);
-		Get1String(buf,buf2);
+		Get1String(buf,buf2,sizeof(buf2));
 
 		light[loop].bActive = FALSE;
 		if(_strnicmp(buf2,"TRUE",4)==0)light[loop].bActive = TRUE;
@@ -569,7 +575,7 @@ flushall();
 	GetNFloats(buf,&g_fAirSpeed,1);
 
 	fgets(buf,_MAX_PATH,fp);
-	Get1String(buf,buf2);
+	Get1String(buf,buf2,sizeof(buf2));
 	if(_strnicmp(buf2,"TIME",4)==0)g_eAirMode = TAIRMODE_TIME;
 
 	fgets(buf,_MAX_PATH,fp);
@@ -584,7 +590,7 @@ flushall();
 
 	//skip section header
 	fgets(buf,80,fp);
-	int nModels;
+	int nModels = 0;
 	fgets(buf,_MAX_PATH,fp);
 	GetNInts(buf,&nModels,1);
 
@@ -595,7 +601,7 @@ int j;
 	{
 		BOOL bRes;
 	fgets(buf,_MAX_PATH,fp);
-	Get1String(buf,buf2);
+	Get1String(buf,buf2,sizeof(buf2));
 	bRes = LoadListModel(buf2);
 		if(bRes)
 		{
@@ -625,7 +631,7 @@ int j;
 		}
 	}
 
-	fclose(fp);	
+	fclose(fp);
 
 
 }
@@ -636,7 +642,7 @@ void ResetOptions(void)
 	SetGLLighting() ;
 
 	g_eSkyType =  TSKY_NONE;
-	g_SkyName[0] = NULL;
+	g_SkyName[0] = '\0';
 
 	g_fGridSize = 20.0f;
 	g_fGridStep = 1.0f;
@@ -665,7 +671,7 @@ BOOL LoadListModel(void);
 void MLoadProp(void)
 {
 
-	LoadListModel();	
+	LoadListModel();
 }
 
 BOOL LoadSkyTexture(const char *strTextureFileName)
@@ -680,8 +686,8 @@ GLuint temptex;
 
 		g_SkyTexture = temptex;
 
-		if(g_SkyName!=strTextureFileName)//auto-load from ini? 
-			strcpy(g_SkyName,strTextureFileName);
+		if(g_SkyName!=strTextureFileName)//auto-load from ini?
+			strcpy_s(g_SkyName,strTextureFileName);
 
 		return TRUE;
 	}
@@ -690,7 +696,7 @@ return FALSE;
 }
 void MChangeSkyTexture(void)
 {
-char texExtBuf[8];//buffer to hold filename extension
+char texExtBuf[SPL_EXT_BUFFER];//buffer to hold filename extension
 
 	s_lRes = GetOpenImageFilename(s_lName,texExtBuf);
 	if(FALSE == s_lRes)return ;
@@ -706,8 +712,8 @@ const  char *GetDefaultWorkspaceFileName(void)
     char file[_MAX_FNAME];
     char ext[_MAX_EXT];
 
-		_splitpath(SplineFileName,drive,dir,file,ext);
-		_makepath(s_lName,drive,dir,file,"spc");
+		_splitpath_s(SplineFileName,drive,dir,file,ext);
+		_makepath_s(s_lName,drive,dir,file,"spc");
 
 return (const char*)s_lName;
 }
@@ -725,14 +731,12 @@ DWORD textureFlags = F_MIP;
 	const char* ptrFILENAME = GetGoodPath(strFN);
 	if(NULL == ptrFILENAME)return NULL;
 
-	int len = strlen(ptrFILENAME)+1;
-
-	char* pGoodPath = new  char[len];
-
-	strcpy(pGoodPath,ptrFILENAME);
+	//GetGoodPath() returns a static buffer; keep our own copy of the full path
+	std::string goodPath(ptrFILENAME);
+	char* pGoodPath = &goodPath[0];
 
 	sl_AltPath = pGoodPath;
-		_splitpath(strFN,NULL,NULL,NULL,strExt);
+		_splitpath_s(strFN,NULL,0,NULL,0,NULL,0,strExt,_MAX_EXT);
 
 
 	if(0 == _strnicmp(strExt,".obj",4))
@@ -740,31 +744,34 @@ DWORD textureFlags = F_MIP;
 	else if(0 == _strnicmp(strExt,".3ds",4))
 		mtype = 1;
 	else
+	{
+		sl_AltPath = NULL;
 		return NULL;//unknown file extension
+	}
 
 	t3DModel*	pModel = new t3DModel;
 
 	if(1 == mtype)
 	{
-		res = l3ds.Import3DS(pModel,(char*)ptrFILENAME);
+		res = l3ds.Import3DS(pModel,pGoodPath);
 		textureFlags|=F_WRAP;
 	}
 	else
 	{
-		res = lobj.ImportObj(pModel,(char*)ptrFILENAME);
+		res = lobj.ImportObj(pModel,pGoodPath);
 		if(0 == pModel->numOfMaterials)
 		{
 			lobj.AddMaterial(pModel,"defsky","sky.bmp");//add a default material
 			lobj.SetObjectMaterial(pModel, 0, 0);//assign to object index 0 ID 0
 		}
-	
-	
+
+
 	}
 
 	if(false == res)
 		{
 			delete pModel;
-			delete []pGoodPath;
+			sl_AltPath = NULL;
 			return NULL;
 		}
 	/*
@@ -797,7 +804,7 @@ DWORD textureFlags = F_MIP;
 		if(strlen(pModel->pMaterials[i].strFile) > 0)
 		{
 			// Use the name of the texture file to load the bitmap, with a texture ID (i).
-			// We pass in our global texture array, the name of the texture, and an ID to reference it.	
+			// We pass in our global texture array, the name of the texture, and an ID to reference it.
 			CreateTexture(pModel->Textures, (pModel->pMaterials[i]).strFile, i,textureFlags);
 			//TRACE("TEXTURE LOADED:%s ID:%lu",(pModel->pMaterials[i]).strFile,pModel->Textures[i]);
 		}
@@ -807,8 +814,8 @@ DWORD textureFlags = F_MIP;
 		pModel->pMaterials[i].texureId = i;
 	}
 
-	strcpy(pModel->strName,pGoodPath); 
-	delete []pGoodPath;
+	strncpy_s(pModel->strName,pGoodPath,_TRUNCATE);
+	sl_AltPath = NULL;	//pGoodPath goes out of scope
 
 	pModel->translate.x = pModel->translate.y = pModel->translate.z = 0.0f;
 	pModel->rotate.x = pModel->rotate.y = pModel->rotate.z = 0.0f;
@@ -825,12 +832,12 @@ int mtype = -1;	//model type
 CLoad3DS l3ds;
 CLoadObj lobj;
 
-	t3DModel*	pModel; 
+	t3DModel*	pModel;
 
 	pModel = LoadModel(strFN);
 	if(NULL == pModel)return FALSE;
 
-	
+
 	PropList.AddToObjList(pModel,NULL);
 
 return TRUE;
@@ -838,7 +845,7 @@ return TRUE;
 BOOL LoadListModel(void)
 {
 char strFN[_MAX_PATH];
-char strExt[8];
+char strExt[SPL_EXT_BUFFER];
 int res;
 int mtype = -1;	//model type
 CLoad3DS l3ds;
@@ -847,7 +854,7 @@ CLoadObj lobj;
 	res = GetOpenPropFilename(strFN,strExt);
 	if(FALSE == res)return FALSE;
 
-	t3DModel*	pModel; 
+	t3DModel*	pModel;
 
 	pModel = LoadModel(strFN);
 	if(NULL == pModel){
@@ -855,7 +862,7 @@ CLoadObj lobj;
 		return FALSE;
 	}
 
-	strcpy(pModel->strName,strFN);
+	strncpy_s(pModel->strName,strFN,_TRUNCATE);
 	PropList.AddToObjList(pModel,NULL);
 
 return TRUE;
@@ -885,8 +892,8 @@ t3DModel* pModel;
 /////
 ///////////////////////////////// RENDER SCENE \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\*
 //from www.gametutorial.com objLoader_OGL.zip
-const int   g_ViewMode	  = GL_TRIANGLES;	
-void RenderModel(t3DModel* pModel) 
+const int   g_ViewMode	  = GL_TRIANGLES;
+void RenderModel(t3DModel* pModel)
 {
 
 	glPushMatrix();
@@ -913,7 +920,7 @@ void RenderModel(t3DModel* pModel)
 	MATRIX Matrix;
 	Matrix.LoadIdentity();
     Matrix.QuatToMatrix(Orient.Orientation);
- 
+
 	glMultMatrixf(Matrix.Element);
 	glTranslatef(pModel->translate.x,pModel->translate.y,pModel->translate.z);
 
@@ -958,10 +965,10 @@ void RenderModel(t3DModel* pModel)
 				{
 					// Get the vertex index for each point of the face
 					int vertIndex = pObject->pFaces[j].vertIndex[whichVertex];
-			
+
 					// Give OpenGL the normal for this vertex.
 					glNormal3f(pObject->pNormals[ vertIndex ].x, pObject->pNormals[ vertIndex ].y, pObject->pNormals[ vertIndex ].z);
-				
+
 					// If the object has a texture associated with it, give it a texture coordinate.
 					if(pObject->bHasTexture) {
 
@@ -977,11 +984,11 @@ void RenderModel(t3DModel* pModel)
 					} else {
 
 						// Make sure there is a valid material/color assigned to this object.
-						// You should always at least assign a material color to an object, 
+						// You should always at least assign a material color to an object,
 						// but just in case we want to check the size of the material list.
 						// if the size is at least one, and the material ID != -1,
 						// then we have a valid material.
-						if(pModel->pMaterials.size() && pObject->materialID >= 0) 
+						if(pModel->pMaterials.size() && pObject->materialID >= 0)
 						{
 							// Get and set the color that the object is, since it must not have a texture
 							BYTE *pColor = pModel->pMaterials[pObject->materialID].color;
@@ -989,7 +996,7 @@ void RenderModel(t3DModel* pModel)
 							// Assign the current color to this model
 							glColor3ub(pColor[0], pColor[1], pColor[2]);
 						}
-						
+
 					}
 
 					// Pass in the current vertex of the object (Corner of current face)
@@ -1010,115 +1017,40 @@ void RenderModel(t3DModel* pModel)
 					}
 glPopMatrix();
 //////////// *** NEW *** ////////// *** NEW *** ///////////// *** NEW *** ////////////////////
-	glEnable(GL_TEXTURE_2D);//TODO: 
-						
+	glEnable(GL_TEXTURE_2D);//TODO:
+
 }
 
-//Lets not reinvent too many wheels
-#include "il.h"
-#include "ilu.h"
-ILHANDLE ILAPIENTRY iOpenRead(const char *FileName)
-{
-	return (ILHANDLE)fopen(FileName, "rb");
-}
-
-ILvoid ILAPIENTRY iCloseRead(ILHANDLE Handle)
-{
-	fclose((FILE*)Handle);
-	return;
-}
-
-ILHANDLE ILAPIENTRY iOpenWrite(const char *FileName)
-{
-	return (ILHANDLE)fopen(FileName, "wb");
-}
-
-ILvoid ILAPIENTRY iCloseWrite(ILHANDLE Handle)
-{
-	fclose((FILE*)Handle);
-	return;
-}
-
-ILboolean ILAPIENTRY iEof(ILHANDLE Handle)
-{
-	return (feof((FILE*)Handle) != 0);
-}
-
-ILint ILAPIENTRY iGetc(ILHANDLE Handle)
-{
-	return fgetc((FILE*)Handle);
-}
-
-ILint ILAPIENTRY iPutc(ILubyte Char, ILHANDLE Handle)
-{
-	return fputc(Char, (FILE*)Handle);
-}
-
-ILint ILAPIENTRY iRead(ILvoid *Buffer, ILuint Size, ILuint Number, ILHANDLE Handle)
-{
-	return fread(Buffer, Size, Number, (FILE*)Handle);
-}
-
-ILint ILAPIENTRY iWrite(const ILvoid *Buffer, ILuint Size, ILuint Number, ILHANDLE Handle)
-{
-	return fwrite(Buffer, Size, Number, (FILE*)Handle);
-}
-
-ILint ILAPIENTRY iReadSeek(ILHANDLE Handle, ILint Offset, ILint Mode)
-{
-	return fseek((FILE*)Handle, Offset, Mode);
-}
-
-ILint ILAPIENTRY iWriteSeek(ILHANDLE Handle, ILint Offset, ILint Mode)
-{
-	return fseek((FILE*)Handle, Offset, Mode);
-}
-
-ILint ILAPIENTRY iReadTell(ILHANDLE Handle)
-{
-	return ftell((FILE*)Handle);
-}
-
-ILint ILAPIENTRY iWriteTell(ILHANDLE Handle)
-{
-	return ftell((FILE*)Handle);
-}
-
- char* envsep=";";
+static const char* envsep=";";
+//buf must hold _MAX_PATH characters
 bool GetNthPath(int n,char* buf)
 {
-char* path,*ptr,*toks;
-int i,len;
+char* path = NULL;
+char* toks;
+char* context = NULL;
+size_t len = 0;
+int i = 0;
 
-	i = len = 0;
    if(buf == NULL){return false;}
 
-   ptr = getenv("PATH");
-	if(NULL == ptr){return false; }
+   //_dupenv_s returns a private copy that strtok_s may modify
+   if(_dupenv_s(&path,&len,"PATH") != 0 || NULL == path){return false; }
 
-	len = strlen(ptr)+1;//plus one for null to append
-
-   //When need to copy the string single strtok alters
-   path = (char*)malloc(len);
-   if(NULL == path){return false;}
-
-   strcpy(path,ptr);
-
-   toks = strtok(path,envsep);
+   toks = strtok_s(path,envsep,&context);
    while(toks!=NULL)
    {
   	//printf("Nth1[%i]%s\n",i,toks);
 	if(i == n){
-      strcpy(buf,toks);
+      strncpy_s(buf,_MAX_PATH,toks,_TRUNCATE);
       free(path);//safe to free this now
       return true;
    }
-      toks = strtok(NULL,envsep);
+      toks = strtok_s(NULL,envsep,&context);
    i++;
    }
 
    free(path);
-    
+
 return false;
 }
 /*
@@ -1129,20 +1061,20 @@ return false;
 	it will return a different path that you can try to use.
 	Keep passing it NULL until it returns NULL or your file can be opened
 NOTE:
-	The string you passed in the first time should remain in scope(valid) as long 
+	The string you passed in the first time should remain in scope(valid) as long
 	as you call the function.
 */
 //TODO: These follow path search functions need a seperate file
 static int sl_SearchIndex = 0;
 static char* sl_SearchName = NULL;
+static char sl_SearchNameBuf[_MAX_PATH];	//copy of the name being searched for
 static int sl_SrcENVPATHIndex = 0;
 char* sl_AltPath = NULL;	//global, set before you call a function where calls GetGoodPath
 BOOL FileExist(const char* strfile)
 {
 FILE* fp;
 
-	fp = fopen(strfile,"rt");
-	if(NULL == fp)return FALSE;
+	if((fp = _fsopen(strfile, "rt", _SH_DENYNO)) == NULL)return FALSE;
 	fclose(fp);
 
 return TRUE;
@@ -1171,13 +1103,13 @@ const char* GetGoodPath(const char* sname)
 const char* ptr = NULL;
 
 	ptr = DoPathSearch(sname);
-		
+
 	while(NULL!= ptr)
 	{
 
 		if(TRUE == FileExist(ptr))return ptr;
 
-			ptr = DoPathSearch(NULL);		
+			ptr = DoPathSearch(NULL);
 	}
 
 return NULL;
@@ -1191,12 +1123,13 @@ static char srcpath[_MAX_PATH];
     char file[_MAX_FNAME];
     char ext[_MAX_EXT];
 
-	if(NULL!=strFName){	
+	if(NULL!=strFName){
 			sl_SearchIndex = 0;
-			sl_SearchName = (char*)strFName;
+			strncpy_s(sl_SearchNameBuf,strFName,_TRUNCATE);
+			sl_SearchName = sl_SearchNameBuf;
 			sl_SrcENVPATHIndex = 0;
 
-	char* p = (char*)sl_SearchName;
+	char* p = sl_SearchName;
 
 	char* pn;
 //TODO: The below code should be in GetGoodPath , also it is not nice to modify const strings
@@ -1204,13 +1137,13 @@ static char srcpath[_MAX_PATH];
 	pn = strrchr(p,'\n');
 	while(pn)
 	{
-		*pn  = NULL;
+		*pn  = '\0';
 		pn = strrchr(p,'\n');
 	}
 	pn = strrchr(p,'\r');
 	while(pn)
 	{
-		*pn  = NULL;
+		*pn  = '\0';
 		pn = strrchr(p,'\r');
 	}
 		}
@@ -1219,29 +1152,29 @@ static char srcpath[_MAX_PATH];
 
 	switch(sl_SearchIndex){
 	case 0:	//no alterations
-		strcpy(srcpath,strFName);
+		strcpy_s(srcpath,sl_SearchName);
 		sl_SearchIndex++;
 		return srcpath;
 	case 1:	//look for file in the application's directory
 			//assume strFName has no drive or dir paths
-		_splitpath(AppDirectory,drive,dir,file,ext);
-		strcpy(srcpath,drive);
-		strcat(srcpath,dir);
-		strcat(srcpath,sl_SearchName);
+		_splitpath_s(AppDirectory,drive,dir,file,ext);
+		strcpy_s(srcpath,drive);
+		strcat_s(srcpath,dir);
+		strncat_s(srcpath,sl_SearchName,_TRUNCATE);
 		sl_SearchIndex++;
 		return srcpath;
 	case 2:	//Look for the file in the current directory
 			//assume the file string has a bogus dir or drive
-				_splitpath(sl_SearchName,drive,dir,file,ext);
-				strcpy(srcpath,file);
-				strcat(srcpath,ext);
+				_splitpath_s(sl_SearchName,drive,dir,file,ext);
+				strcpy_s(srcpath,file);
+				strcat_s(srcpath,ext);
 				sl_SearchIndex++;
 		return srcpath;
 	case 3://look for file in the applications' directory
 			//assume strFName has bogus drive and dir paths
-			_splitpath(sl_SearchName,NULL,NULL,file,ext);
-			_splitpath(AppDirectory,drive,dir,NULL,NULL);	
-			_makepath(srcpath,drive,dir,file,ext);
+			_splitpath_s(sl_SearchName,NULL,0,NULL,0,file,_MAX_FNAME,ext,_MAX_EXT);
+			_splitpath_s(AppDirectory,drive,_MAX_DRIVE,dir,_MAX_DIR,NULL,0,NULL,0);
+			_makepath_s(srcpath,drive,dir,file,ext);
 			sl_SearchIndex++;
 		return srcpath;
 	case 4://Check for file use environment PATHs
@@ -1253,9 +1186,11 @@ static char srcpath[_MAX_PATH];
 		}
 		else
 		{
-			_splitpath(sl_SearchName,NULL,NULL,file,ext);
-			_splitpath(srcpath,drive,dir,NULL,NULL);
-			_makepath(srcpath,drive,dir,file,ext);
+			_splitpath_s(sl_SearchName,NULL,0,NULL,0,file,_MAX_FNAME,ext,_MAX_EXT);
+			//PATH entries are directories, so treat the whole entry as the directory
+			strncat_s(srcpath,"\\",_TRUNCATE);
+			_splitpath_s(srcpath,drive,_MAX_DRIVE,dir,_MAX_DIR,NULL,0,NULL,0);
+			_makepath_s(srcpath,drive,dir,file,ext);
 			sl_SrcENVPATHIndex++;
 			return srcpath;
 		}
@@ -1263,9 +1198,9 @@ static char srcpath[_MAX_PATH];
 	case 5://if user set an alernate path to try, then try it
 		if(NULL!=sl_AltPath)
 		{
-			_splitpath(sl_AltPath,drive,dir,NULL,NULL);
-			_splitpath(sl_SearchName,NULL,NULL,file,ext);
-			_makepath(srcpath,drive,dir,file,ext);
+			_splitpath_s(sl_AltPath,drive,_MAX_DRIVE,dir,_MAX_DIR,NULL,0,NULL,0);
+			_splitpath_s(sl_SearchName,NULL,0,NULL,0,file,_MAX_FNAME,ext,_MAX_EXT);
+			_makepath_s(srcpath,drive,dir,file,ext);
 			sl_SearchIndex++;
 			return srcpath;
 		}
@@ -1288,23 +1223,25 @@ return NULL;
 BOOL CreateTexture(unsigned int* texs,const char* strFname,unsigned int ind,DWORD tex_flags)
 {
 	GLuint tex;
-	char* p = (char*)strFname;
+	char name[_MAX_PATH];
+	strncpy_s(name,strFname,_TRUNCATE);
+	char* p = name;
 
 	char* pn;
 //TODO: The below code should be in GetGoodPath , also it is not nice to modify const strings
 	pn = strrchr(p,'\n');
 	while(pn)
 	{
-		*pn  = NULL;
+		*pn  = '\0';
 		pn = strrchr(p,'\n');
 	}
 	pn = strrchr(p,'\r');
 	while(pn)
 	{
-		*pn  = NULL;
+		*pn  = '\0';
 		pn = strrchr(p,'\r');
 	}
-	const char* ptr = GetGoodPath(strFname);
+	const char* ptr = GetGoodPath(name);
 	if(NULL == ptr)return FALSE;
 
 	tex = LoadPoolTexture(ptr,tex_flags);
@@ -1316,107 +1253,54 @@ return TRUE;
 }
 
 GLuint LoadPoolFlareTexture(const char* resNumber,int flags);
+//Creates an OpenGL texture from an image file (BMP, PNG, JPEG, GIF, TIFF or TGA)
 GLuint LoadPoolTexture(const char* fname,DWORD flags)
 {
-GLuint tex;
-ILuint	ImgId;
-//ILenum	Error;
-ILubyte*  pData;
+GLuint tex = 0;
 
-
-
-    if(flags&F_LUMINANCE || flags&F_LUMINANCE)
+    if(flags&(F_LUMINANCE|F_LUMINANCE_ALPHA))
     	return LoadPoolFlareTexture(fname,flags);
 
-
-
-	// Initialize DevIL.
-	ilInit();
-	// Generate the main image name to use.
-	ilGenImages(1, &ImgId);
-	// Bind this image name.
-	ilBindImage(ImgId);
-	// Override the reading functions.
-	ilSetRead((fOpenRProc)iOpenRead, iCloseRead, iEof, iGetc, iRead, iReadSeek, iReadTell);
-	ilSetWrite((fOpenWProc)iOpenWrite, iCloseWrite, iPutc, iWriteSeek, iWriteTell, iWrite);
-
-	if (!ilLoadImage((const ILstring)fname)) {
+	const int channels = (flags&F_ALPHA)?4:3;	//RGBA or RGB
+	LoadedImage img;
+	if (!LoadImageFile(fname, channels, img)) {
 		TRACE("In LoadPoolTexture(), Can't load texture: %s",fname);
       return 0;
 	}
-   //Get Info
-	ILint info,width,height;
-   width = ilGetInteger(IL_IMAGE_WIDTH);
-   height = ilGetInteger(IL_IMAGE_HEIGHT);
-   info = ilGetInteger(IL_IMAGE_FORMAT);
-   
-   if((flags&F_ALPHA)&& (info!= IL_RGBA))//convert to RGBA
-   	ilConvertImage(IL_RGBA,IL_UNSIGNED_BYTE);
-   else
-   	if(info!=IL_RGB)
-    		ilConvertImage(IL_RGB,IL_UNSIGNED_BYTE); //IL_LUMINANCE
  	// allocate a texture name
   	glGenTextures( 1, &tex);
-   //CheckGLErrors(__FILE__,__LINE__);
 	// select our current texture
   	glBindTexture( GL_TEXTURE_2D, tex );
-   //CheckGLErrors(__FILE__,__LINE__);
 	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, (flags&F_WRAP)?GL_REPEAT:GL_CLAMP);
 	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, (flags&F_WRAP)?GL_REPEAT:GL_CLAMP);
-   //CheckGLErrors(__FILE__,__LINE__);
  	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,(flags&F_MIP)?GL_LINEAR_MIPMAP_LINEAR:GL_NEAREST );
-   //CheckGLErrors(__FILE__,__LINE__);
 	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,(flags&F_MIP)?GL_LINEAR:GL_NEAREST );
-  //CheckGLErrors(__FILE__,__LINE__);
-  pData = ilGetData();
-	// build our texture MIP maps   //BGR -A
+
+	//Rows are tightly packed; widths are not always a multiple of four bytes
+	GLint oldAlignment = 4;
+	glGetIntegerv(GL_UNPACK_ALIGNMENT, &oldAlignment);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	const GLenum format = (channels == 4)?GL_RGBA:GL_RGB;
+	// build our texture MIP maps
   if(flags&F_MIP || (flags&F_DONOT_USE_GLTEXIMAGE2D))
-  	gluBuild2DMipmaps( GL_TEXTURE_2D,(flags&F_ALPHA)?4:3,width, height,(flags&F_ALPHA)?GL_RGBA:GL_RGB, GL_UNSIGNED_BYTE,pData);
+  	gluBuild2DMipmaps( GL_TEXTURE_2D,channels,img.width, img.height,format, GL_UNSIGNED_BYTE,img.pixels.data());
   else
-  glTexImage2D(GL_TEXTURE_2D,0,(flags&F_ALPHA)?4:3,width,height,0,(flags&F_ALPHA)?GL_RGBA:GL_RGB,GL_UNSIGNED_BYTE,pData);
- //CheckGLErrors(__FILE__,__LINE__);
-	// Reset the reading / writing functions when we're done loading specially.
-	//  This isn't required here, since we're exiting, but here's how it's done:
-	ilResetRead();
-	ilResetWrite();
-
-
-	// We're done with the image, so let's delete it.
-	ilDeleteImages(1, &ImgId);
+  glTexImage2D(GL_TEXTURE_2D,0,channels,img.width,img.height,0,format,GL_UNSIGNED_BYTE,img.pixels.data());
+	glPixelStorei(GL_UNPACK_ALIGNMENT, oldAlignment);
    return tex;
 
 }
-//
+//Luminance (or luminance + alpha with F_ALPHA) texture, e.g. for lens flares
 GLuint LoadPoolFlareTexture(const char* resNumber,int flags)
 {
-GLuint tex;
-ILuint	ImgId;
-ILubyte*  pData;
-	//
-	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-	// Initialize DevIL.
-	ilInit();
-	// Generate the main image name to use.
-	ilGenImages(1, &ImgId);
-	// Bind this image name.
-	ilBindImage(ImgId);
-	// Override the reading functions.
-	ilSetRead((fOpenRProc)iOpenRead, iCloseRead, iEof, iGetc, iRead, iReadSeek, iReadTell);
-	ilSetWrite((fOpenWProc)iOpenWrite, iCloseWrite, iPutc, iWriteSeek, iWriteTell, iWrite);
+GLuint tex = 0;
 
-	if (!ilLoadImage((const ILstring)resNumber)) {
+	const int channels = (flags&F_ALPHA)?2:1;
+	LoadedImage img;
+	if (!LoadImageFile(resNumber, channels, img)) {
 		TRACE("In LoadPoolFlareTexture(), Can't load flare texture: %s",resNumber);
       return 0;
 	}
-   //Get Info
-	ILint info,width,height;
-   width = ilGetInteger(IL_IMAGE_WIDTH);
-   height = ilGetInteger(IL_IMAGE_HEIGHT);
-   info = ilGetInteger(IL_IMAGE_FORMAT);
-
-   if((flags&F_ALPHA)&& (info!= IL_LUMINANCE))//convert to RGBA
-   	ilConvertImage(IL_LUMINANCE,IL_UNSIGNED_BYTE);
-
  	// allocate a texture name
   	glGenTextures( 1, &tex);
 
@@ -1427,20 +1311,16 @@ ILubyte*  pData;
 	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, (flags&F_WRAP)?GL_REPEAT:GL_CLAMP);
    glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,(flags&F_MIP)?GL_LINEAR_MIPMAP_LINEAR:GL_NEAREST );
-	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,(flags&F_MIP)?GL_LINEAR_MIPMAP_LINEAR:GL_NEAREST );
+	glTexParameterf( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,(flags&F_MIP)?GL_LINEAR:GL_NEAREST );
 
-  pData = ilGetData();
-	// build our texture MIP maps   //BGR -A
-  if(flags&F_MIP)	gluBuild2DMipmaps( GL_TEXTURE_2D,(flags&F_ALPHA)?2:1,width, height,(flags&F_ALPHA)?GL_LUMINANCE_ALPHA:GL_LUMINANCE, GL_UNSIGNED_BYTE,pData);
+	GLint oldAlignment = 4;
+	glGetIntegerv(GL_UNPACK_ALIGNMENT, &oldAlignment);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	const GLenum format = (channels == 2)?GL_LUMINANCE_ALPHA:GL_LUMINANCE;
+  if(flags&F_MIP)	gluBuild2DMipmaps( GL_TEXTURE_2D,channels,img.width, img.height,format, GL_UNSIGNED_BYTE,img.pixels.data());
   else
-  glTexImage2D(GL_TEXTURE_2D,0,(flags&F_ALPHA)?2:1,width,height,0,(flags&F_ALPHA)?GL_LUMINANCE_ALPHA:GL_LUMINANCE,GL_UNSIGNED_BYTE,pData);
+  glTexImage2D(GL_TEXTURE_2D,0,channels,img.width,img.height,0,format,GL_UNSIGNED_BYTE,img.pixels.data());
+	glPixelStorei(GL_UNPACK_ALIGNMENT, oldAlignment);
 
-	// Reset the reading / writing functions when we're done loading specially.
-	//  This isn't required here, since we're exiting, but here's how it's done:
-	ilResetRead();
-	ilResetWrite();
-
-	// We're done with the image, so let's delete it.
-	ilDeleteImages(1, &ImgId);
    return tex;
 }

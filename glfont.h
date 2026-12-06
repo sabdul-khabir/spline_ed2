@@ -1,6 +1,6 @@
 //*********************************************************
 //GLFONT.H -- Header for GLFONT.CPP
-//Copyright (c) 1998 Brad Fish 
+//Copyright (c) 1998 Brad Fish
 //See glFont.txt for terms of use
 //November 10, 1998
 //*********************************************************
@@ -40,8 +40,9 @@ typedef struct
 //Function Declarations
 //*********************************************************
 
-//Creates a glFont
-int glFontCreate (GLFONT *Font, char *FileName, int Tex);
+//Creates a glFont. The OpenGL texture name is generated with glGenTextures();
+//'Tex' is kept for source compatibility and is no longer used.
+int glFontCreate (GLFONT *Font, const char *FileName, int Tex);
 
 //Deletes a glFont
 void glFontDestroy (GLFONT *Font);
@@ -53,11 +54,8 @@ void glFontBegin (GLFONT *Font);
 void glFontEnd (void);
 
 //Draws text with a glFont
-void glFontTextOut (char *String, float x, float y,float z);
+void glFontTextOut (const char *String, float x, float y,float z);
 
 //*********************************************************
 #endif
 //End of file
-
-
-

@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <share.h>	//_fsopen sharing modes
 #include <stdlib.h>
 #include <stdarg.h>
 #include "herrors.h"
@@ -15,72 +16,61 @@
 static FILE *g_hDebug = NULL;
 static int g_cErrorLevel = 1;//hardcoded
 
-int TRACE(char *szError,...)
+// Writes one formatted message to the debug file; long messages are truncated, not overrun.
+static int WriteTrace(const char *szError, va_list vl, const char *newline)
 {
-    char                        szBuff[128];
-    va_list                     vl;
+    char szBuff[512];
 
     if(g_hDebug == NULL)return 1;
-    va_start(vl, szError);
-    vsprintf(szBuff, szError, vl);
+    vsnprintf(szBuff, sizeof(szBuff), szError, vl);
     if(g_cErrorLevel > 0)
-    	{
-      //write error to file
-      	fprintf(g_hDebug,"%s\n",szBuff);
-    //use szBuff to write message to file
-    	}
+        fprintf(g_hDebug,"%s%s",szBuff,newline);
     else
-    	{
-      	fprintf(g_hDebug,"INFO: %s\n",szBuff);
-      }//end if g_cErrorLevel > 0
+        fprintf(g_hDebug,"INFO: %s%s",szBuff,newline);
 
-    va_end(vl);
     fflush(g_hDebug);
     return 0;
 }
-//Same as above but no newline is appended to the string
-int TRACERAW(char *szError,...)
+
+int TRACE(const char *szError,...)
 {
-    char                        szBuff[128];
-    va_list                     vl;
-
-    if(g_hDebug == NULL)return 1;
+    va_list vl;
     va_start(vl, szError);
-    vsprintf(szBuff, szError, vl);
-    if(g_cErrorLevel > 0)
-    	{
-      //write error to file
-      	fprintf(g_hDebug,"%s",szBuff);
-    //use szBuff to write message to file
-    	}
-    else
-    	{
-      	fprintf(g_hDebug,"INFO: %s",szBuff);
-      }//end if g_cErrorLevel > 0
-
+    int res = WriteTrace(szError, vl, "\n");
     va_end(vl);
-    fflush(g_hDebug);
-    return 0;
+    return res;
+}
+//Same as above but no newline is appended to the string
+int TRACERAW(const char *szError,...)
+{
+    va_list vl;
+    va_start(vl, szError);
+    int res = WriteTrace(szError, vl, "");
+    va_end(vl);
+    return res;
 }
 int InitDebugFile(void)
 {
-	g_hDebug = fopen(DEBUG_FILE_NAME,"wt");
-   if(g_hDebug == NULL)printf(DEBUG_FILE_ERROR);
-   fprintf(g_hDebug,DEBUG_FILE_INIT,__DATE__,__TIME__);
-   return 0;
+	if((g_hDebug = _fsopen(DEBUG_FILE_NAME, "wt", _SH_DENYWR)) == NULL)
+	{
+		g_hDebug = NULL;
+		printf(DEBUG_FILE_ERROR);
+		return 1;
+	}
+	fprintf(g_hDebug,DEBUG_FILE_INIT,__DATE__,__TIME__);
+	return 0;
 }
 void CloseDebugFile(void)
 {
 	if(g_hDebug!=NULL){
-   fprintf(g_hDebug,DEBUG_FILE_CLOSE);
+	fprintf(g_hDebug,DEBUG_FILE_CLOSE);
 	fflush(g_hDebug);
-   fclose(g_hDebug);
-   g_hDebug = NULL;
-    }
+	fclose(g_hDebug);
+	g_hDebug = NULL;
+	}
 }
 
 void SetErrorLevel(int errorlevel)
 {
 	g_cErrorLevel = errorlevel;
 }
-

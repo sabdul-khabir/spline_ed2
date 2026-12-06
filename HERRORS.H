@@ -2,11 +2,11 @@
 #define HERRORS_H
 #include <stdarg.h>
 
-#ifdef __cplusplus 
+#ifdef __cplusplus
 extern "C" {
 #endif
-int TRACE(char *szError,...);
-int TRACERAW(char *szError,...);
+int TRACE(const char *szError,...);
+int TRACERAW(const char *szError,...);
 int InitDebugFile(void);
 void CloseDebugFile(void);
 void SetErrorLevel(int errorlevel);

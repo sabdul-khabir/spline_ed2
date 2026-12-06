@@ -13,11 +13,11 @@
 //***********************************************************************//
 
 //#include "main.h"
+#include <share.h>	//_fsopen sharing modes
 //#include "mmgr.h"
 #include <string.h>
 #include <stdio.h>
 #include "herrors.h"
-#include "qvector.h"
 #include "common3d.h"
 #include "splcvector.h"
 #include "Obj.h"
@@ -29,14 +29,14 @@
 /////
 ///////////////////////////////// IMPORT OBJ \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\*
 
-bool CLoadObj::ImportObj(t3DModel *pModel, char *strFileName)
+bool CLoadObj::ImportObj(t3DModel *pModel, const char *strFileName)
 {
 
 	// Make sure we have a valid model and file name
 	if(!pModel || !strFileName) return false;
 
 	// Here we open the desired file for read only and return the file pointer
-	m_FilePointer = fopen(strFileName, "r");
+	m_FilePointer = _fsopen(strFileName, "r", _SH_DENYNO);
 
 	// Check to make sure we have a valid file pointer
 	if(!m_FilePointer) {
@@ -57,11 +57,12 @@ bool CLoadObj::ImportObj(t3DModel *pModel, char *strFileName)
 /////
 ///////////////////////////////// READ EXTENSIONS FILE \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\*
 
-void CLoadObj::ReadProprietaryExtension(t3DModel* pModel,const char* sLine)
+void CLoadObj::ReadProprietaryExtension(t3DModel* pModel,char* sLine)
 {
 static int bFoundPE = 0;
 static GLfloat fColorPE[4]={1.0,1.0,1.0,1.0};//an extra float for future ?
 char* ptr,*toks;
+char* context = NULL;
 int cnt = 0;
 	//Check the throw away line for out extension string
 //NOTE: MTEXTURE should always appear after MCOLOR (so that the texture name doesn't have to be stored)
@@ -74,11 +75,12 @@ int cnt = 0;
 	if(0==_strnicmp("MTEXTURE",sLine,8))
 	{
 		ptr = strchr(sLine,' ');
+		if(NULL == ptr)return;
 		ptr++;//skip space
 		bFoundPE++;
 		if(2 == bFoundPE)
 		{
-		AddMaterial(pModel,"namepe",ptr,fColorPE[0]*255,fColorPE[1]*255,fColorPE[2]*255); 
+		AddMaterial(pModel,"namepe",ptr,(int)(fColorPE[0]*255),(int)(fColorPE[1]*255),(int)(fColorPE[2]*255));
 		m_bHasMatlib = true;
 		bFoundPE = 0;	
 		}
@@ -86,13 +88,14 @@ int cnt = 0;
 	else if(0 == _strnicmp("MCOLOR",sLine,6))
 	{
 		ptr = strchr(sLine,' ');
+		if(NULL == ptr)return;
 		ptr++;//skip space
-		//Is there any way to tell if were are in a nested strtok?
-		toks = strtok(ptr," ");
-		while(NULL!= toks)
+		//strtok_s keeps its position in 'context', so nesting is safe
+		toks = strtok_s(ptr," ",&context);
+		while(NULL!= toks && cnt < 4)
 		{
-			fColorPE[cnt] = atof(toks);
-			toks = strtok(NULL," ");
+			fColorPE[cnt] = (GLfloat)atof(toks);
+			toks = strtok_s(NULL," ",&context);
 			cnt++;
 		}
 		bFoundPE++;
@@ -126,21 +129,20 @@ GLfloat dColor[3];
 			char* pNew = strrchr(pFN,'\n');
 			while(NULL!=pNew)
 			{
-				*pNew = NULL;
+				*pNew = '\0';
 				pNew = strrchr(pFN,'\n');
 			}
 			//Check if we can open this file
 			const char *pFNMTL = GetGoodPath(pFN);//from splgeneral.cpp
 			if(NULL == pFNMTL)return;
 
-			fp = fopen(pFNMTL,"rt");
-			if(NULL == fp)return;
+			if((fp = _fsopen(pFNMTL, "rt", _SH_DENYNO)) == NULL)return;
 			//Ahh we found the file
 			//look for diffused color and diffused bitmap
 			while(!feof(fp)){
-			
+
 				ch = fgetc(fp);
-				while(isspace(ch))ch = fgetc(fp);//eat whitespace
+				while(isspace((unsigned char)ch))ch = fgetc(fp);//eat whitespace
 
 				switch(ch){
 				case 'K':	//get the diffsed color if possible
@@ -149,9 +151,9 @@ GLfloat dColor[3];
 					if('d'==ch)
 					{
 						ch = fgetc(fp);//skip space
-						if(ch == ' ' || isspace(ch))
+						if(ch == ' ' || isspace((unsigned char)ch))
 						{
-							fscanf(fp,"%f %f %f",&dColor[0],&dColor[1],&dColor[2]);
+							fscanf_s(fp,"%f %f %f",&dColor[0],&dColor[1],&dColor[2]);
 						}
 					}
 				
@@ -168,11 +170,12 @@ GLfloat dColor[3];
 					if(0 == _strnicmp("map_Kd",strLine,6))
 					{
 						char* ptrTexStr = strchr(strLine,' ');
+						if(NULL == ptrTexStr)break;
 						ptrTexStr++;	//read pass space
 						char* pNew = strrchr(ptrTexStr,'\n');
 						while(pNew!=NULL)
 						{
-							*pNew = NULL;
+							*pNew = '\0';
 							pNew = strrchr(ptrTexStr,'\n');
 						}
 						//Ahh HA!! we have a file name
@@ -180,7 +183,7 @@ GLfloat dColor[3];
 						if(NULL!= ptrTexFileName)
 						{
 							//We've found the file tooo!!!
-							AddMaterial(pModel,"namemtl",(char*)ptrTexFileName,dColor[0]*255,dColor[1]*255,dColor[2]*255); 
+							AddMaterial(pModel,"namemtl",ptrTexFileName,(int)(dColor[0]*255),(int)(dColor[1]*255),(int)(dColor[2]*255));
 							m_bHasMatlib = true;
 							//Since the object of pmodel most likely has not been created yet
 							//we cannot call SetObjectMaterial().This will be done
@@ -279,10 +282,10 @@ void CLoadObj::ReadVertexInfo()
 	// Read the next character in the file to see if it's a vertice/normal/UVCoord
 	ch = fgetc(m_FilePointer);
 
-	if(ch == ' ' || isspace(ch))				// If we get a space it must have been a vertex ("v")
+	if(ch == ' ' || isspace((unsigned char)ch))				// If we get a space it must have been a vertex ("v")
 	{
 		// Here we read in a vertice.  The format is "v x y z"
-		fscanf(m_FilePointer, "%f %f %f", &vNewVertex.x, &vNewVertex.y, &vNewVertex.z);
+		fscanf_s(m_FilePointer, "%f %f %f", &vNewVertex.x, &vNewVertex.y, &vNewVertex.z);
 
 		// Read the rest of the line so the file pointer returns to the next line.
 		fgets(strLine, 100, m_FilePointer);
@@ -293,7 +296,7 @@ void CLoadObj::ReadVertexInfo()
 	else if(ch == 't')			// If we get a 't' then it must be a texture coordinate ("vt")
 	{
 		// Here we read in a texture coordinate.  The format is "vt u v"
-		fscanf(m_FilePointer, "%f %f", &vNewTexCoord.x, &vNewTexCoord.y);
+		fscanf_s(m_FilePointer, "%f %f", &vNewTexCoord.x, &vNewTexCoord.y);
 
 		// Read the rest of the line so the file pointer returns to the next line.
 		fgets(strLine, 100, m_FilePointer);
@@ -325,7 +328,7 @@ void CLoadObj::ReadFaceInfo()
 {
 	tFace newFace			= {0};
 	char strLine[255]		= {0};
-   unsigned int normals[3];
+   int normals[3];
 	// This function reads in the face information of the object.
 	// A face is a polygon (a triangle in this case) that has information about it.
 	// It has the 3D points that make up the polygon and may also have texture coordinates.
@@ -343,7 +346,7 @@ void CLoadObj::ReadFaceInfo()
    {
 		// Here we read in the object's vertex , texture coordinate indices, and normals coordinates.
 		// Here is the format: "f vertexIndex1/coordIndex1/normIndex1 vertexIndex2/coordIndex2/normIndex2 vertexIndex3/coordIndex3/normIndex3"
-		fscanf(m_FilePointer, "%d/%d/%d %d/%d/%d %d/%d/%d", &newFace.vertIndex[0], &newFace.coordIndex[0],&normals[0],
+		fscanf_s(m_FilePointer, "%d/%d/%d %d/%d/%d %d/%d/%d", &newFace.vertIndex[0], &newFace.coordIndex[0],&normals[0],
 												   &newFace.vertIndex[1], &newFace.coordIndex[1],&normals[1],
 												   &newFace.vertIndex[2], &newFace.coordIndex[2],&normals[2]);
    }
@@ -352,7 +355,7 @@ void CLoadObj::ReadFaceInfo()
 	{
 		// Here we read in the object's vertex and texture coordinate indices.
 		// Here is the format: "f vertexIndex1/coordIndex1 vertexIndex2/coordIndex2 vertexIndex3/coordIndex3"
-		fscanf(m_FilePointer, "%d/%d %d/%d %d/%d", &newFace.vertIndex[0], &newFace.coordIndex[0],
+		fscanf_s(m_FilePointer, "%d/%d %d/%d %d/%d", &newFace.vertIndex[0], &newFace.coordIndex[0],
 												   &newFace.vertIndex[1], &newFace.coordIndex[1],
 												   &newFace.vertIndex[2], &newFace.coordIndex[2]);
 	}
@@ -360,7 +363,7 @@ void CLoadObj::ReadFaceInfo()
 	{
 		// Here we read in just the object's vertex indices.
 		// Here is the format: "f vertexIndex1 vertexIndex2 vertexIndex3"
-		fscanf(m_FilePointer, "%d %d %d", &newFace.vertIndex[0],
+		fscanf_s(m_FilePointer, "%d %d %d", &newFace.vertIndex[0],
 										  &newFace.vertIndex[1],
 										  &newFace.vertIndex[2]);				
 	}
@@ -388,20 +391,19 @@ void CLoadObj::ReadFaceInfo()
 
 void CLoadObj::FillInObjectInfo(t3DModel *pModel)
 {
-	t3DObject newObject;// = {0};
 	int textureOffset = 0, vertexOffset = 0;
 	int i = 0;
   	// If we get here then we just finished reading in an object
 	// and need to increase the object count.
 	pModel->numOfObjects++;
  	// Add a new object to the list of objects in our model
-	pModel->pObject.push_back(newObject);
-   
+	pModel->pObject.emplace_back();
+
  	// Get a pointer to the current object so our code is easier to read
 	t3DObject *pObject = &(pModel->pObject[pModel->numOfObjects - 1]);
-   
-int curObjectInd = pModel->pObject.size()-1;
-int curMatInd = pModel->pMaterials.size()-1;
+
+int curObjectInd = (int)pModel->pObject.size()-1;
+int curMatInd = (int)pModel->pMaterials.size()-1;
 
 	// Now that we have our list's full of information, we can get the size
 	// of these lists by calling size() from our vectors.  That is one of the
@@ -409,29 +411,29 @@ int curMatInd = pModel->pMaterials.size()-1;
 	// never need to write a link list or constantly call malloc()/new.
 
 	// Here we get the number of faces, vertices and texture coordinates
-	pObject->numOfFaces   = m_pFaces.size();
-	pObject->numOfVerts   = m_pVertices.size();
-	pObject->numTexVertex = m_pTextureCoords.size();
+	pObject->numOfFaces   = (int)m_pFaces.size();
+	pObject->numOfVerts   = (int)m_pVertices.size();
+	pObject->numTexVertex = (int)m_pTextureCoords.size();
 
   	// If we read in any faces for this object (required)
 	if(pObject->numOfFaces) {
 
 		// Allocate enough memory to store all the faces in our object
-		pObject->pFaces = new tFace [pObject->numOfFaces];
+		pObject->pFaces.reset(new tFace [pObject->numOfFaces]);
 	}
 
 	// If we read in any vertices for this object (required)
 	if(pObject->numOfVerts) {
 
 		// Allocate enough memory to store all the vertices in our object
-		pObject->pVerts = new CVector3 [pObject->numOfVerts];
-	}	
+		pObject->pVerts.reset(new CVector3 [pObject->numOfVerts]);
+	}
 
 	// If we read in any texture coordinates for this object (optional)
 	if(pObject->numTexVertex) {
-		pObject->pTexVerts = new CVector2 [pObject->numTexVertex];
+		pObject->pTexVerts.reset(new CVector2 [pObject->numTexVertex]);
 		pObject->bHasTexture = true;
-	}	
+	}
 
 	// Go through all of the faces in the object
 	for(i = 0; i < pObject->numOfFaces; i++)
@@ -540,22 +542,22 @@ void CLoadObj::SetObjectMaterial(t3DModel *pModel, int whichObject, int material
 /////
 ///////////////////////////////// ADD MATERIAL \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\*
 
-void CLoadObj::AddMaterial(t3DModel *pModel, char *strName, char *strFile, 
+void CLoadObj::AddMaterial(t3DModel *pModel, const char *strName, const char *strFile,
 									int r,			  int g,		 int b)
 {
 	tMaterialInfo newMaterial = {0};
 
 	// Set the RGB value for this material [0 - RED		1 - GREEN	2 - BLUE]
-	newMaterial.color[0] = r; newMaterial.color[1] = g; newMaterial.color[2] = b;
+	newMaterial.color[0] = (BYTE)r; newMaterial.color[1] = (BYTE)g; newMaterial.color[2] = (BYTE)b;
 
 	// If we have a file name passed in, let's copy it to our material structure
 	if(strFile) {
-		strcpy(newMaterial.strFile, strFile);
+		strncpy_s(newMaterial.strFile, strFile, _TRUNCATE);
 	}
 
 	// If we have a material name passed in, let's copy it to our material structure
 	if(strName) {
-		strcpy(newMaterial.strName, strName);
+		strncpy_s(newMaterial.strName, strName, _TRUNCATE);
 	}
 
 	// Now we add this material to model's list.  Once again we use the incredibly
@@ -598,7 +600,7 @@ void CLoadObj::ComputeNormals(t3DModel *pModel)
  		// Here we allocate all the memory we need to calculate the normals
 		CVector3 *pNormals		= new CVector3 [pObject->numOfFaces];
 		CVector3 *pTempNormals	= new CVector3 [pObject->numOfFaces];
-		pObject->pNormals		= new CVector3 [pObject->numOfVerts];
+		pObject->pNormals.reset(new CVector3 [pObject->numOfVerts]);
 
 		// Go though all of the faces of this object
 		for(i=0; i < pObject->numOfFaces; i++)		{

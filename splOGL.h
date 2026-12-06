@@ -19,7 +19,7 @@
 	GLvoid DrawHalo();
 	GLvoid DrawFire();
 	GLvoid DrawBillboards();
-	GLvoid DrawText();
+	GLvoid DrawGLText();	//was DrawText(), which clashes with the Win32 DrawText macro
 	GLvoid DrawCube();
 	GLvoid DrawGrid();
 	GLvoid DrawGreenSphere();
@@ -28,6 +28,7 @@
 	void DrawGLSky(void);
 
 	void ReleaseGLSky();
+	void splShutdownOGL(void);
 
 
 #endif

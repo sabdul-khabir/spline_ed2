@@ -5,12 +5,11 @@
 #include <commdlg.h>
 #include <commctrl.h>              // Required for common controls
 //#include <condefs.h>   //ed sak
-#pragma warning( disable : 4018 ) 
+#pragma warning( disable : 4018 )
 #include <gl\gl.h>
 #include <gl\glu.h>
 #include <math.h>
 #include <stdio.h>
-#include "tll.h"                   // Templated linked list
 #include "splsplinelist.h"
 #include "splproplist.h"
 //#include "resource.rh"
@@ -30,7 +29,6 @@ RECT g_rectChild;                          // RECT structure for child window di
 RECT screen;
 PAINTSTRUCT ps;
 char AppDirectory[MAX_PATH];               // This application's directory
-GLfloat ApplicationStartTime;              // Start time required for spline timing
 HDC g_hDC;                                 // Global DC handle (needed to get g_hRC)
 HGLRC g_hRC;                               // Global RC handle (one per application)
 HBRUSH hBrush;                             // Global Brush object

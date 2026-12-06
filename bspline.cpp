@@ -1,13 +1,12 @@
 #include <windows.h>
 #include <math.h>
+#include <vector>
 #include "bspline.h"
-#include "tll.h"
-#include "qvector.h"
+#include "a_timer.h"
 #pragma warning( disable : 4244 ) //conversion from 'double' to 'float', possible loss of data
 #pragma warning( disable : 4305 ) //truncation from 'const double' to 'float'
 #pragma warning( once : 4800 ) //'unsigned int' : forcing value to bool 'true' or 'false' (performance warning)
 
-extern GLfloat ApplicationStartTime;              // Start time required for spline timing
 
 /*********************************************************************
 
@@ -21,7 +20,7 @@ extern GLfloat ApplicationStartTime;              // Start time required for spl
 
 void compute_intervals(int *u, int n, int t);
 void compute_point(int *u, int n, int t, GLfloat v, VECTOR *control, VECTOR *output);
-void compute_point(int *u, int n, int t, GLfloat v, qvector<VECTOR>* control, VECTOR *output);
+void compute_point(int *u, int n, int t, GLfloat v, std::vector<VECTOR>* control, VECTOR *output);
 // puts the number of points specified by NumPoints in the spline's Output array
 
 double vecDistance(VECTOR& v1,VECTOR& v2)
@@ -34,10 +33,11 @@ double vecDistance(VECTOR& v1,VECTOR& v2)
 double splineLength(SPLINE& tSpline)
 {
 	int t = tSpline.Degree;
-	int n = tSpline.Control.size()-1;
+	int n = (int)tSpline.Control.size()-1;
+	if(n < 1 || tSpline.NumPoints < 2)return 0.0;
 	int num_output = tSpline.NumPoints;
-    qvector<VECTOR>* control = &tSpline.Control;
-	qvector<VECTOR> Output;
+    std::vector<VECTOR>* control = &tSpline.Control;
+	std::vector<VECTOR> Output;
 	double dist;
 	int* u;
 
@@ -67,7 +67,7 @@ double splineLength(SPLINE& tSpline)
 	//include last point
 	dist+=vecDistance((*control)[n],Output[output_index-1]);
 
-	delete u;
+	delete [] u;
 	Output.clear();
 
 return dist;
@@ -75,9 +75,13 @@ return dist;
 void bspline(SPLINE* pSpline)
 {
     int t = pSpline->Degree+1;
-    int n = pSpline->Control.size()-1;
+    int n = (int)pSpline->Control.size()-1;
     int num_output = pSpline->NumPoints;
-    qvector<VECTOR>* control = &pSpline->Control;
+
+	pSpline->Output.clear();
+	if(n < 0)return;	//no control points yet
+	if(num_output < 2){pSpline->Output.push_back(pSpline->Control[n]);return;}
+    std::vector<VECTOR>* control = &pSpline->Control;
 
 	int* u;
 
@@ -103,7 +107,7 @@ void bspline(SPLINE* pSpline)
 	pSpline->Output.push_back((*control)[n]);
 
 
-	delete u;
+	delete [] u;
 }
 
 // returns a single point based on the spline start and end times
@@ -116,7 +120,7 @@ void GetStartEndTime(SPLINE* pSpline)
 	pSpline->StartTime = 0;
 	pSpline->EndTime = (dist/pSpline->Speed)*1000;
 	float totaltime = pSpline->EndTime - pSpline->StartTime;
-    pSpline->CopyOfStartTime = (GLfloat)GetTickCount() - ApplicationStartTime;
+    pSpline->CopyOfStartTime = GetAppTimeMs();
     pSpline->CopyOfEndTime = pSpline->CopyOfStartTime + totaltime;
 
 }
@@ -131,17 +135,15 @@ void GetSpeed(SPLINE* pSpline)
 VECTOR bsplinepoint(SPLINE* spline)
 {
 	int t = spline->Degree+1;
-	int n = spline->Control.size()-1;//NumControl;
-	qvector<VECTOR>* control = &spline->Control;
+	int n = (int)spline->Control.size()-1;//NumControl;
+	std::vector<VECTOR>* control = &spline->Control;
 
-	int* u;
 	GLfloat increment;
-	VECTOR calcxyz;
+	VECTOR calcxyz(0,0,0);
 
-	u = new int[n+t+1];
-	compute_intervals(u, n, t);
+	if(n < 0)return calcxyz;	//no control points yet
 
-	GLfloat CurrentTime = (GLfloat)GetTickCount() - ApplicationStartTime;
+	GLfloat CurrentTime = GetAppTimeMs();
 	GLfloat TotalTime = spline->EndTime - spline->StartTime;
 	GLfloat Position;
 	GLfloat ActualTime;
@@ -172,9 +174,9 @@ VECTOR bsplinepoint(SPLINE* spline)
 	}
 	increment = (n - t + 2) * Position;  // how much parameter goes up each time
 
-	compute_point(u, n, t, increment, control, &calcxyz);
-
-	delete u;
+	std::vector<int> u(n+t+1);
+	compute_intervals(u.data(), n, t);
+	compute_point(u.data(), n, t, increment, control, &calcxyz);
 
 	return calcxyz;
 }
@@ -240,7 +242,7 @@ void compute_point(int *u, int n, int t, GLfloat v, VECTOR *control, VECTOR *out
 		output->z = output->z + (control[k]).z * temp;
 	}
 }
-void compute_point(int *u, int n, int t, GLfloat v, qvector<VECTOR> *control, VECTOR *output)
+void compute_point(int *u, int n, int t, GLfloat v, std::vector<VECTOR> *control, VECTOR *output)
 {
 	int k;
 	GLfloat temp;

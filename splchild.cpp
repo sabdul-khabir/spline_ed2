@@ -1,4 +1,6 @@
 #include <windows.h>
+#include <windowsx.h>	//GET_X_LPARAM / GET_Y_LPARAM
+#include <math.h>
 #include <gl\gl.h>
 #include <gl\glu.h>
 #pragma warning( disable : 4244 ) //conversion from 'double' to 'float', possible loss of data
@@ -35,7 +37,7 @@ GLvoid DrawSomeText(const char* text,GLfloat x,GLfloat y,GLfloat z)
 
 
 
-    glFontTextOut((char*)text,x,y,z);
+    glFontTextOut(text,x,y,z);
 
 
 
@@ -57,8 +59,8 @@ void CHILD::MouseMove(LPARAM lParam)
 {
 	RECT rcWindow;
     GetClientRect(hWnd, &rcWindow);
-    MouseX = LOWORD(lParam);
-    MouseY = HIWORD(lParam);
+    MouseX = (GLfloat)GET_X_LPARAM(lParam);
+    MouseY = (GLfloat)GET_Y_LPARAM(lParam);
     spline = SplineList.Get(currentSpline);
 
 	if(T_3D==iType)
@@ -72,16 +74,16 @@ void CHILD::LeftMouseDown(LPARAM lParam)
 	{
             SetFocus(hWnd);
             g_bLeftMouseDrag = 1;                                 // Set mouse flag
-            g_iMouseLastX = LOWORD(lParam);                       // Get mouse position
-            g_iMouseLastY = HIWORD(lParam);
+            g_iMouseLastX = (GLfloat)GET_X_LPARAM(lParam);        // Get mouse position
+            g_iMouseLastY = (GLfloat)GET_Y_LPARAM(lParam);
             SetCapture(hWnd);                                     // Capture the mouse
 	}
 	else
 	{
             SetFocus(hWnd);
             g_bLeftMouseDrag2 = 1;                                 // Set mouse flag
-            g_iMouseLastX2 = LOWORD(lParam);                       // Get mouse position
-            g_iMouseLastY2 = HIWORD(lParam);
+            g_iMouseLastX2 = (GLfloat)GET_X_LPARAM(lParam);        // Get mouse position
+            g_iMouseLastY2 = (GLfloat)GET_Y_LPARAM(lParam);
             SetCapture(hWnd);                                      // Capture the mouse
 	}
 }
@@ -106,16 +108,16 @@ void CHILD::RightMouseDown(LPARAM lParam)
 	{
             SetFocus(hWnd);
             g_bRightMouseDrag = 1;                                // Set mouse flag
-            g_iMouseLastX = LOWORD(lParam);                       // Get mouse position
-            g_iMouseLastY = HIWORD(lParam);
+            g_iMouseLastX = (GLfloat)GET_X_LPARAM(lParam);        // Get mouse position
+            g_iMouseLastY = (GLfloat)GET_Y_LPARAM(lParam);
             SetCapture(hWnd);                                     // Capture the mouse
 	}
 	else
 	{
             SetFocus(hWnd);
             g_bRightMouseDrag2 = 1;                                // Set mouse flag
-            g_iMouseLastX2 = LOWORD(lParam);                       // Get mouse position
-            g_iMouseLastY2 = HIWORD(lParam);
+            g_iMouseLastX2 = (GLfloat)GET_X_LPARAM(lParam);        // Get mouse position
+            g_iMouseLastY2 = (GLfloat)GET_Y_LPARAM(lParam);
             SetCapture(hWnd);                                      // Capture the mouse
 	}
 }
@@ -150,7 +152,7 @@ void CHILD::DrawScene()
                             camera[currentCamera].Multiplier = gElapsed;
                             light[currentLight].Multiplier = gElapsed;
 						}
-						else 
+						else
 						{
 							Draw2DScene();
 						}
@@ -195,7 +197,7 @@ void CHILD::Draw3DScene()
 			if((CAM_AIRPLANE == cameraMode)&& (TRUE ==g_bDropPoints))
 				camera[currentCamera].Movement_z -= g_fAirSpeed * gElapsed;
 //
-			
+
     CollisionPacket cp;
     cp.eRadius.x = 1.0;
     cp.eRadius.y = 1.0;
@@ -213,10 +215,10 @@ void CHILD::Draw3DScene()
 	{
 		if(TRUE==g_bDropPoints)
 		{
-			int nCon = spline->Control.size();
+			int nCon = (int)spline->Control.size();
 			if(TAIRMODE_DISTANCE==g_eAirMode)
 			{
-				
+
 				if(nCon==0)
 				{
 					spline->Control.push_back(camera[currentCamera].Position);
@@ -234,7 +236,7 @@ void CHILD::Draw3DScene()
 			}
 			else//automatic placement based on time
 			{
-			
+
 				if(g_fDistTime>=g_fPTime)
 				{
 					spline->Control.push_back(camera[currentCamera].Position);
@@ -250,7 +252,8 @@ void CHILD::Draw3DScene()
     camera[currentCamera].Delta_y = 0.0;
     camera[currentCamera].Delta_z = 0.0;
 
-    for(int loop = 0; loop < numLights; loop++)
+    int loop;
+    for(loop = 0; loop < numLights; loop++)
         light[loop].Apply();
 
 	DrawGLSky();
@@ -262,7 +265,7 @@ void CHILD::Draw3DScene()
 
         if (spline->Active)	//[SAK] This is the visibility flag now
         {
-            for (int i=0; i < spline->Control.size(); i++)
+            for (int i=0; i < (int)spline->Control.size(); i++)
             {
                 glDisable(GL_TEXTURE_2D);
                 glPushMatrix();
@@ -350,7 +353,7 @@ void CHILD::Draw3DScene()
                  gluLookAt(Output.x, Output.y, Output.z, light[currentLight].Position.x, light[currentLight].Position.y, light[currentLight].Position.z, 0, 1, 0);
 
 				}
-				else 
+				else
 				{
 					dir = Output - LastPoint;
 
@@ -380,7 +383,7 @@ void CHILD::Draw3DScene()
             glDisable(GL_LIGHTING);
             glPushMatrix();
             glBegin(GL_LINE_STRIP);
-            for (i=0; i < spline->Output.size();i++)//NumPoints; i++)
+            for (size_t i=0; i < spline->Output.size();i++)//NumPoints; i++)
             {
                 glVertex3fv(&spline->Output[i].x);
             }
@@ -397,7 +400,7 @@ void CHILD::Draw3DScene()
     DrawCube();
 	DrawModelList();
     DrawBillboards();
-    DrawText();
+    DrawGLText();
 }
 
 void CHILD::Draw2DScene()
@@ -422,7 +425,8 @@ void CHILD::Draw2DScene()
     RECT WindowRect;
     GetClientRect(hWnd, &WindowRect);
 
-    for(int loop = 0; loop < numLights; loop++)//BUG: That <= stuff 
+    int loop;
+    for(loop = 0; loop < numLights; loop++)//BUG: That <= stuff
         light[loop].Apply();
 
 	//Draw wire frame box
@@ -535,7 +539,7 @@ void CHILD::Draw2DScene()
 
         if (spline->Active)
         {
-            if (VertexNumber > -1 && currentSpline == loop)
+            if (VertexNumber > -1 && VertexNumber < (int)spline->Control.size() && currentSpline == loop)
             {
                 //int iThisChild = GetDlgCtrlID(hWnd) - ID_MDI_FIRSTCHILD;
 				//TRACE("SELECTED");
@@ -555,7 +559,7 @@ void CHILD::Draw2DScene()
                 glEnable(GL_TEXTURE_2D);
             }
 
-            for (int i=0; i <= spline->Control.size(); i++)
+            for (size_t i=0; i < spline->Control.size(); i++)
             {
                 glPointSize(5.0);
                 glColor3f(spline->Red, spline->Green, spline->Blue);
@@ -592,14 +596,9 @@ void CHILD::Draw2DScene()
             glDisable(GL_LIGHTING);
             glPushMatrix();
             glBegin(GL_LINE_STRIP);
-                for ( i=0; i < spline->Output.size();i++)//NumPoints; i++)
+                for (size_t i=0; i < spline->Output.size();i++)//NumPoints; i++)
                 {
-					GLfloat tvec[3];
-					tvec[0] = spline->Output[i].x;
-					tvec[1] = spline->Output[i].y;
-					tvec[2] = spline->Output[i].z;
                    glVertex3fv(&spline->Output[i].x);
-				//	glVertex3fv(tvec);
                 }
             glEnd();
             glPopMatrix();
@@ -661,7 +660,7 @@ GLfloat CopyofMouseX,CopyofMouseY;
                 g_iMouseLastY2 = MouseY;
 
 
-                if (VertexNumber > -1)
+                if (VertexNumber > -1 && pSpline && VertexNumber < (int)pSpline->Control.size())
                 {
                     if (iType == 2)
                     {
@@ -690,7 +689,7 @@ GLfloat CopyofMouseX,CopyofMouseY;
             {
                 if (MouseX > WindowRect.left && MouseX < WindowRect.right && MouseY > WindowRect.top && MouseY < WindowRect.bottom)
                 {
-                    
+
 					MouseX= CopyofMouseX + (-0.5 * WindowRect.right);//MouseX = LOWORD(lParam) + (-0.5 * WindowRect.right);
 
                     if (iType == 3)
@@ -703,7 +702,7 @@ GLfloat CopyofMouseX,CopyofMouseY;
                     GLfloat TempX;
                     GLfloat TempY;
 					if(NULL!= pSpline){
-                    for (Loop = 0; Loop <= pSpline->Control.size(); Loop++)
+                    for (Loop = 0; Loop < (int)pSpline->Control.size(); Loop++)
                     {
                         //iThisChild = GetDlgCtrlID(hWnd) - ID_MDI_FIRSTCHILD;
 
@@ -742,7 +741,7 @@ GLfloat CopyofMouseX,CopyofMouseY;
 
 void CHILD::MouseMove3D(RECT& WindowRect)
 {
-	
+
             if (MouseX < WindowRect.left || MouseX > WindowRect.right || MouseY < WindowRect.top || MouseY > WindowRect.bottom)
             {
                 MouseX = g_iMouseLastX;
@@ -768,7 +767,7 @@ void CHILD::MouseMove3D(RECT& WindowRect)
                     g_iMouseDeltaY = MouseY - g_iMouseLastY;          // Get mouse deltas
                     g_iMouseLastX = MouseX;                           // Set new last mouse position
                     g_iMouseLastY = MouseY;                           // Set new last mouse position
-                    if (abs(g_iMouseDeltaX) > abs(g_iMouseDeltaY))
+                    if (fabsf(g_iMouseDeltaX) > fabsf(g_iMouseDeltaY))
                         camera[currentCamera].Delta_z += (GLfloat)g_iMouseDeltaX * 10.0;
                     else
                         camera[currentCamera].Movement_z += (GLfloat)g_iMouseDeltaY * step;
@@ -782,9 +781,9 @@ void CHILD::MouseMove3D(RECT& WindowRect)
                     g_iMouseDeltaY = MouseY - g_iMouseLastY;          // Get mouse deltas
                     g_iMouseLastX = MouseX;                           // Set new last mouse position
                     g_iMouseLastY = MouseY;                           // Set new last mouse position
-                    if (abs(g_iMouseDeltaX) > abs(g_iMouseDeltaY))
+                    if (fabsf(g_iMouseDeltaX) > fabsf(g_iMouseDeltaY))
                         camera[currentCamera].Delta_z += (GLfloat)g_iMouseDeltaX * 10.0;
-                
+
                 }
 			}
 

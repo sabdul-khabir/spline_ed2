@@ -46,7 +46,7 @@ GLfloat DotVec(GLfloat *a,GLfloat* b)
 //angle between to vectors
 GLfloat ADotVec(GLfloat *a,GLfloat* b)
 {
-	return acos(DotVec(a,b));
+	return acosf(DotVec(a,b));
 }
 GLvoid CrossVec(GLfloat* a,GLfloat* b,GLfloat* res)
 {
@@ -56,7 +56,7 @@ GLvoid CrossVec(GLfloat* a,GLfloat* b,GLfloat* res)
 }
 GLfloat LenVec(GLfloat* a)
 {
-	return sqrt(DotVec(a,a));
+	return sqrtf(DotVec(a,a));
 }
 GLvoid NormVec(GLfloat* a,GLfloat* out)
 {
@@ -73,7 +73,7 @@ GLvoid NormVec(GLfloat* a)
 #ifndef CHECK_4_DIV0
 	GLfloat m = 1.0f/sqrt((a[0]*a[0]+a[1]*a[1]+a[2]*a[2]));
 #else
-	GLfloat d = sqrt((a[0]*a[0])+(a[1]*a[1])+(a[2]*a[2]));
+	GLfloat d = sqrtf((a[0]*a[0])+(a[1]*a[1])+(a[2]*a[2]));
    GLfloat m;
    if(d != 0.0)
    	m = 1.0f/d;
@@ -114,9 +114,9 @@ GLvoid LerpVec(GLfloat* a,GLfloat* b,GLfloat* out,GLfloat t)
 }
 GLvoid AbsVec(GLfloat* a)
 {
-	a[0]=fabs(a[0]);
-	a[1]=fabs(a[1]);
-   a[2]=fabs(a[2]);
+	a[0]=fabsf(a[0]);
+	a[1]=fabsf(a[1]);
+   a[2]=fabsf(a[2]);
 }
 GLvoid NegVec(GLfloat* a)
 {
