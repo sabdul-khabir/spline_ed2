@@ -152,8 +152,11 @@ GLboolean bWasOn,bWasTex;
 		glGetBooleanv(GL_LIGHTING ,&bWasOn);
 		glGetBooleanv(GL_TEXTURE_2D,&bWasTex);
 
-	//glDisable(GL_DEPTH_TEST);
-    //glDisable(GL_CULL_FACE);
+	//The sky is drawn first and is viewed from inside: draw it without depth so
+	//everything else (including paths outside its radius) appears in front of it,
+	//and without culling because its faces point outward.
+	glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
 	glDisable(GL_LIGHTING);
 	// I am going to attempt to explain what is going on below up here as not to clutter the
 	// code below.  We have a model that has a certain amount of objects and textures.  We want
@@ -225,7 +228,10 @@ GLboolean bWasOn,bWasTex;
 
 						// Make sure there was a UVW map applied to the object or else it won't have tex coords.
 						if(pObject->pTexVerts) {
-							glTexCoord2f(pObject->pTexVerts[ index ].x, pObject->pTexVerts[ index ].y);
+							// Texture coordinates have their own index per face corner
+							int coordIndex = pObject->pFaces[j].coordIndex[whichVertex];
+							if(coordIndex >= 0 && coordIndex < pObject->numTexVertex)
+								glTexCoord2f(pObject->pTexVerts[ coordIndex ].x, pObject->pTexVerts[ coordIndex ].y);
 						}
 					} else {
 
