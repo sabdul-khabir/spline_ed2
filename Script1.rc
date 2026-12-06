@@ -1,0 +1,494 @@
+//Microsoft Developer Studio generated resource script.
+//
+#include "resource.h"
+
+#define APSTUDIO_READONLY_SYMBOLS
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 2 resource.
+//
+#include "afxres.h"
+
+/////////////////////////////////////////////////////////////////////////////
+#undef APSTUDIO_READONLY_SYMBOLS
+
+/////////////////////////////////////////////////////////////////////////////
+// English (U.S.) resources
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
+#ifdef _WIN32
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+#pragma code_page(1252)
+#endif //_WIN32
+
+#ifndef _MAC
+/////////////////////////////////////////////////////////////////////////////
+//
+// Version
+//
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,1
+ PRODUCTVERSION 1,0,0,1
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "Comments", "\0"
+            VALUE "CompanyName", " \0"
+            VALUE "FileDescription", "spline_ed2\0"
+            VALUE "FileVersion", "1, 0, 0, 1\0"
+            VALUE "InternalName", "spline_ed2\0"
+            VALUE "LegalCopyright", "Copyright © 2002 Alan Baylis and Sulaiman Abdul-Khabir\0"
+            VALUE "LegalTrademarks", "\0"
+            VALUE "OriginalFilename", "spline_ed2.exe\0"
+            VALUE "PrivateBuild", "\0"
+            VALUE "ProductName", "  spline_ed2\0"
+            VALUE "ProductVersion", "1, 0, 0, 1\0"
+            VALUE "SpecialBuild", "\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+#endif    // !_MAC
+
+
+#ifdef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// TEXTINCLUDE
+//
+
+1 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "resource.h\0"
+END
+
+2 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "#include ""afxres.h""\r\n"
+    "\0"
+END
+
+3 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "\r\n"
+    "\0"
+END
+
+#endif    // APSTUDIO_INVOKED
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Menu
+//
+
+IDR_MENU1 MENU DISCARDABLE 
+BEGIN
+    POPUP "File"
+    BEGIN
+        MENUITEM "New",                         ID_NEW_PROJECT
+        MENUITEM "Open...",                     ID_FILE_OPENPATH
+        MENUITEM SEPARATOR
+        MENUITEM "Save",                        ID_SAVEPATH
+        MENUITEM "Save As...",                  ID_FILE_SAVEAS
+        MENUITEM SEPARATOR
+        MENUITEM "Exit",                        ID_FILE_EXIT
+    END
+    POPUP "Edit"
+    BEGIN
+        MENUITEM "New Path...",                 ID_EDIT_NEWPATH
+        MENUITEM "Delete Path..",               ID_EDIT_DELETEPATH
+        MENUITEM "Edit Path...",                ID_EDIT_EDITPATH
+    END
+    POPUP "View"
+    BEGIN
+        MENUITEM "New 3D",                      IDC_NEW3D
+        MENUITEM "New Front",                   IDC_NEWFRONT
+        MENUITEM "New Top",                     IDC_NEWTOP
+        MENUITEM "New Left",                    IDC_NEWLEFT
+    END
+    POPUP "Options"
+    BEGIN
+        MENUITEM "Program Options...",          IDC_OPTIONS
+        POPUP "Camera Mode"
+        BEGIN
+            MENUITEM "Look",                        ID_CAMMODE_LOOK, CHECKED
+            MENUITEM "Follow",                      ID_CAMMODE_FOLLOW
+            MENUITEM "Free",                        ID_CAMMODE_FREE
+            MENUITEM "Airplane",                    ID_CAMMODE_AIRPLANE
+        END
+    END
+    POPUP "Scenery"
+    BEGIN
+        MENUITEM "Load Model...",               ID_SENERY_LOADPROP
+        MENUITEM "Remove Model...",             ID_SENERY_REMOVEPROP
+        MENUITEM "Edit Model...",               ID_SCENERY_EDITPROP
+        MENUITEM "Sky Texture...",              ID_SCENERY_SKYTEXTURE
+    END
+    POPUP "Window"
+    BEGIN
+        MENUITEM "Cascade",                     CM_CASCADE
+        MENUITEM "Restore",                     CM_RESTORE
+        MENUITEM "Tile Horizontally",           CM_TILEH
+        MENUITEM "Tile Vertically",             CM_TILEV
+        MENUITEM "Arrange Icons",               CM_ARRANGEICON
+        MENUITEM SEPARATOR
+    END
+    POPUP "Help"
+    BEGIN
+        MENUITEM "General Help",                ID_HELP_GENERALHELP
+        MENUITEM SEPARATOR
+        MENUITEM "About...",                    IDC_ABOUT_SPLINE_ED
+    END
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Dialog
+//
+
+IDD_NEWPATH DIALOG DISCARDABLE  0, 0, 289, 196
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "New Path"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "OK",IDOK,232,7,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,232,24,50,14
+    GROUPBOX        "Choose Type",IDC_STATIC,16,19,64,118
+    PUSHBUTTON      "Help",IDC_NEWPATHHELP,232,41,50,15
+    CONTROL         "Spline",IDC_R_NEWSPLINE,"Button",BS_AUTORADIOBUTTON,25,
+                    41,35,10
+    CONTROL         "Beizer",IDC_R_NEWBEIZER,"Button",BS_AUTORADIOBUTTON,25,
+                    61,35,10
+    CONTROL         "Line",IDC_R_NEWLINE,"Button",BS_AUTORADIOBUTTON,25,81,
+                    35,10
+    CONTROL         "Point",IDC_R_NEWPOINT,"Button",BS_AUTORADIOBUTTON,25,
+                    101,35,10
+    GROUPBOX        "Start Point",IDC_STATIC,93,22,125,41
+    LTEXT           "X",IDC_STATIC,97,41,8,8
+    LTEXT           "Y",IDC_STATIC,137,41,8,8
+    LTEXT           "Z",IDC_STATIC,179,41,8,8
+    EDITTEXT        IDC_E_STARTPNTX,111,38,23,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_STARTPNTY,150,38,24,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_STARTPOINTZ,191,37,23,14,ES_AUTOHSCROLL
+    GROUPBOX        "Generate Random Points",IDC_STATIC,94,93,129,68
+    EDITTEXT        IDC_E_NUMRANDOM,159,113,30,15,ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "# Points",IDC_STATIC,105,115,27,8
+    PUSHBUTTON      "Generate",IDC_B_GENERATERAND,117,137,72,16
+END
+
+IDD_EDITPATH DIALOG DISCARDABLE  0, 0, 426, 199
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Edit Path"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "OK",IDOK,369,7,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,369,24,50,14
+    COMBOBOX        IDC_COMBO_CHOOSEPATH,13,15,91,127,CBS_DROPDOWN | 
+                    CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "Path",IDC_STATIC,"Static",SS_LEFTNOWORDWRAP | WS_GROUP,
+                    109,15,18,15
+    GROUPBOX        "Type",IDC_STATIC,24,49,93,123
+    CONTROL         "Spline",IDC_R_SPLINE,"Button",BS_AUTORADIOBUTTON | 
+                    BS_NOTIFY,34,70,79,15
+    CONTROL         "Beizer",IDC_R_BEIZER,"Button",BS_AUTORADIOBUTTON | 
+                    BS_NOTIFY,33,92,72,15
+    CONTROL         "Line",IDC_R_LINE,"Button",BS_AUTORADIOBUTTON | 
+                    BS_NOTIFY,33,114,76,15
+    CONTROL         "Point",IDC_R_POINT,"Button",BS_AUTORADIOBUTTON | 
+                    BS_NOTIFY,33,136,74,15
+    LTEXT           "# Points",IDC_STATIC,146,23,28,13
+    EDITTEXT        IDC_E_NUMPOINTS,183,20,27,15,ES_AUTOHSCROLL | ES_NUMBER
+    GROUPBOX        "Points",IDC_STATIC,129,53,203,58
+    EDITTEXT        IDC_E_CURPOINT,134,66,28,15,ES_NUMBER
+    CONTROL         "Spin2",IDC_SPIN_POINTS,"msctls_updown32",
+                    UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_ARROWKEYS,163,64,
+                    24,20
+    LTEXT           "X",IDC_STATIC,191,81,8,8
+    LTEXT           "Y",IDC_STATIC,231,81,8,8
+    LTEXT           "Z",IDC_STATIC,273,81,8,8
+    EDITTEXT        IDC_E_POINTX,201,79,23,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_POINTY,244,79,23,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_POINTZ,285,79,23,14,ES_AUTOHSCROLL
+    PUSHBUTTON      "Delete Point",IDC_B_DELETEPOINT,136,88,44,14
+    PUSHBUTTON      "Apply Changes",IDC_B_EDITPATHAPPLY,179,171,72,14
+    CONTROL         "Visible",IDC_CHK_VISIBLE,"Button",BS_AUTOCHECKBOX | 
+                    WS_TABSTOP,347,65,36,10
+    CONTROL         "Repeat",IDC_CHK_REPEAT,"Button",BS_AUTOCHECKBOX | 
+                    WS_TABSTOP,348,81,39,10
+    PUSHBUTTON      "Change Color",IDC_B_PATHCOLOR,347,100,48,14
+    PUSHBUTTON      "Save Output Points...",IDC_B_SAVEOUTPUT,276,172,72,14
+    LTEXT           "Output",IDC_STATIC,131,117,27,11
+    EDITTEXT        IDC_E_NUMOUTPUT,163,117,37,11,ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Start Time(ms)",IDC_STATIC,128,136,46,8
+    EDITTEXT        IDC_E_STARTTIME,183,132,38,12,ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "End Time(ms)",IDC_STATIC,129,152,45,11
+    EDITTEXT        IDC_E_ENDTIME,184,149,37,13,ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Speed",IDC_STATIC,261,120,28,11
+    EDITTEXT        IDC_E_SPEED,295,117,32,12,ES_AUTOHSCROLL | ES_NUMBER
+    PUSHBUTTON      "Delete Path",IDC_B_DELETEPATH,242,20,42,14
+    LTEXT           "Degree",IDC_STATIC,261,140,24,8
+    EDITTEXT        IDC_E_DEGREE,295,137,32,12,ES_AUTOHSCROLL | ES_NUMBER
+    PUSHBUTTON      "Help",IDHELP,369,43,50,14
+END
+
+IDD_OPTIONS DIALOG DISCARDABLE  0, 0, 397, 246
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Options"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "OK",IDOK,340,7,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,340,27,50,14
+    GROUPBOX        "Grid Options",IDC_STATIC,13,14,122,96
+    PUSHBUTTON      "Grid Color...",IDC_B_GRIDCOLOR,26,29,85,16
+    LTEXT           "Grid Size",IDC_STATIC,26,55,29,8
+    EDITTEXT        IDC_E_GRIDSIZE,73,55,46,14,ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Grid Stepping",IDC_STATIC,22,81,44,8
+    EDITTEXT        IDC_E_STEPSIZE,73,80,46,14,ES_AUTOHSCROLL
+    GROUPBOX        "Sky Scenery",IDC_STATIC,142,14,67,96
+    CONTROL         "None",IDC_R_NONE,"Button",BS_AUTORADIOBUTTON,158,39,33,
+                    10
+    CONTROL         "Box",IDC_R_BOX,"Button",BS_AUTORADIOBUTTON,158,62,33,10
+    CONTROL         "Dome",IDC_R_DOME,"Button",BS_AUTORADIOBUTTON,158,85,33,
+                    10
+    GROUPBOX        "Airplane Options",IDC_STATIC,13,119,176,114
+    GROUPBOX        "Miscellaneous",IDC_STATIC,216,119,140,114
+    LTEXT           "Air Speed",IDC_STATIC,24,150,32,8
+    EDITTEXT        IDC_E_AIRSPEED,73,148,31,13,ES_AUTOHSCROLL | ES_NUMBER
+    GROUPBOX        "Lights",IDC_STATIC,216,12,108,98
+    COMBOBOX        IDC_C_LIGHTS,221,28,88,131,CBS_DROPDOWN | CBS_SORT | 
+                    WS_TABSTOP
+    LTEXT           "X",IDC_STATIC,221,55,8,8
+    LTEXT           "Y",IDC_STATIC,253,55,8,8
+    LTEXT           "Z",IDC_STATIC,286,56,8,8
+    EDITTEXT        IDC_E_LIGHTX,231,53,20,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_LIGHTY,263,53,20,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_LIGHTZ,296,53,20,14,ES_AUTOHSCROLL
+    CONTROL         "On",IDC_CHK_LIGHT,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,
+                    221,72,41,11
+    PUSHBUTTON      "Light Color...",IDC_B_LIGHTCOLOR,247,89,44,14
+    CONTROL         "Distance Based",IDC_R_NEWDISTANCEBASE,"Button",
+                    BS_AUTORADIOBUTTON,21,185,80,8
+    CONTROL         "Time Based (pps)",IDC_R_NEWTIMEBASE,"Button",
+                    BS_AUTORADIOBUTTON,21,213,69,10
+    EDITTEXT        IDC_E_DISTANCEBASE,110,182,38,13,ES_AUTOHSCROLL | 
+                    ES_NUMBER
+    EDITTEXT        IDC_E_TIMEBASE,110,212,38,13,ES_AUTOHSCROLL | ES_NUMBER
+    PUSHBUTTON      "Help",IDC_B_OPTIONHELP,340,47,50,14
+    PUSHBUTTON      "Apply Now",IDC_B_OPTIONAPPLY,340,67,50,14
+    LTEXT           "Camera Look/Follow Speed",IDC_STATIC,238,148,89,8
+    EDITTEXT        IDC_E_MISCEDIT,241,164,30,14,ES_AUTOHSCROLL
+END
+
+IDD_ABOUT DIALOG DISCARDABLE  0, 0, 221, 121
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "About"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "OK",IDOK,164,7,50,14
+    ICON            "",IDC_STATIC_ABOUTIMG,13,15,20,20
+    LTEXT           "Original Spline_Ed by",IDC_STATIC,81,19,68,8
+    LTEXT           "Alan Baylis Copyright 28/10/2001",IDC_STATIC,81,31,107,
+                    8
+    LTEXT           "Modifications by",IDC_STATIC,81,47,52,8
+    LTEXT           "Sulaiman Abdul-Khabir 12/20/2002",IDC_STATIC,81,62,106,
+                    19
+    LTEXT           "Questions/Comments/Bugs: timothylan@hotmail.com",
+                    IDC_STATIC,17,92,189,12
+END
+
+IDD_HELP DIALOG DISCARDABLE  0, 0, 309, 183
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Help"
+FONT 8, "MS Sans Serif"
+BEGIN
+    PUSHBUTTON      "Cancel",IDCANCEL,252,7,50,14
+    LTEXT           "Hello World",IDC_STATIC_HELPTXT,18,16,228,153
+END
+
+IDD_EDITSCENERY DIALOG DISCARDABLE  0, 0, 359, 220
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Edit Scenery"
+FONT 8, "Courier New"
+BEGIN
+    DEFPUSHBUTTON   "OK",IDOK,302,7,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,302,24,50,14
+    COMBOBOX        IDC_C_PROPS,222,17,72,88,CBS_DROPDOWN | CBS_SORT | 
+                    WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Prop",IDC_STATIC,196,19,16,8
+    LTEXT           "name",IDC_STATIC_PROP_NAME,21,14,155,19
+    GROUPBOX        "Translation",IDC_STATIC,21,36,153,33
+    GROUPBOX        "Rotation",IDC_STATIC,21,76,153,33
+    GROUPBOX        "Scaling",IDC_STATIC,21,116,153,33
+    PUSHBUTTON      "Delete Model",IDC_B_DELETEPROP,25,167,53,14
+    PUSHBUTTON      "Apply Changes Now",IDC_B_SCENERYAPPLY,125,166,82,28
+    LTEXT           "X",IDC_STATIC,31,49,8,8
+    LTEXT           "Y",IDC_STATIC,72,48,8,8
+    LTEXT           "Z",IDC_STATIC,115,48,8,8
+    EDITTEXT        IDC_E_TRANSX,40,47,27,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_TRANSY,83,47,27,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_TRANSZ,125,47,27,14,ES_AUTOHSCROLL
+    LTEXT           "X",IDC_STATIC,31,90,8,8
+    LTEXT           "Y",IDC_STATIC,72,90,8,8
+    LTEXT           "Z",IDC_STATIC,115,90,8,8
+    EDITTEXT        IDC_E_ROTX,40,88,27,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_ROTY,83,88,27,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_ROTZ,125,88,27,14,ES_AUTOHSCROLL
+    LTEXT           "X",IDC_STATIC,31,129,8,8
+    LTEXT           "Y",IDC_STATIC,72,129,8,8
+    LTEXT           "Z",IDC_STATIC,115,129,8,8
+    EDITTEXT        IDC_E_SCALEX,40,127,27,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_SCALEY,83,127,27,14,ES_AUTOHSCROLL
+    EDITTEXT        IDC_E_SCALEZ,125,127,27,14,ES_AUTOHSCROLL
+    CONTROL         "Wire Frame",IDC_CHK_WIREFRAME,"Button",BS_AUTOCHECKBOX | 
+                    WS_TABSTOP,240,170,52,10
+    CONTROL         "Light",IDC_CHK_PROPLIGHT,"Button",BS_AUTOCHECKBOX | 
+                    WS_TABSTOP,241,157,31,10
+    PUSHBUTTON      "Color...",IDC_B_PROPCOLOR,213,125,60,21
+    LTEXT           "Objects",IDC_STATIC,192,45,29,8
+    LTEXT           "Materials",IDC_STATIC,192,80,37,8
+    LTEXT           "Num Objects",IDC_STATIC_NUMOBJS,241,47,45,8
+    LTEXT           "Num Materials",IDC_STATIC_NUMMATS,241,78,53,8
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Toolbar
+//
+
+IDR_TOOLBAR1 TOOLBAR DISCARDABLE  20, 20
+BEGIN
+    BUTTON      ID_NEW_PROJECT
+    BUTTON      ID_FILE_OPEN
+    BUTTON      ID_SAVEPATH
+    BUTTON      ID_ADDPATH
+    BUTTON      ID_DELETEPATH
+    BUTTON      ID_PREVIOUSPATH
+    BUTTON      ID_NEXTPATH
+    BUTTON      ID_EDITPATH
+    BUTTON      ID_OPTIONS
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Bitmap
+//
+
+IDR_TOOLBAR1            BITMAP  DISCARDABLE     "toolbar1.bmp"
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// DESIGNINFO
+//
+
+#ifdef APSTUDIO_INVOKED
+GUIDELINES DESIGNINFO DISCARDABLE 
+BEGIN
+    IDD_NEWPATH, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 282
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 189
+    END
+
+    IDD_EDITPATH, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 419
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 192
+    END
+
+    IDD_OPTIONS, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 390
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 239
+    END
+
+    IDD_ABOUT, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 214
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 114
+    END
+
+    IDD_HELP, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 302
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 176
+    END
+
+    IDD_EDITSCENERY, DIALOG
+    BEGIN
+        LEFTMARGIN, 7
+        RIGHTMARGIN, 352
+        TOPMARGIN, 7
+        BOTTOMMARGIN, 213
+    END
+END
+#endif    // APSTUDIO_INVOKED
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Icon
+//
+
+// Icon with lowest ID value placed first to ensure application icon
+// remains consistent on all systems.
+IDI_ICON_INFO           ICON    DISCARDABLE     "childicon.ico"
+IDI_ICON_QUESTION       ICON    DISCARDABLE     "icon.ico"
+
+/////////////////////////////////////////////////////////////////////////////
+//
+// Dialog Info
+//
+
+IDD_OPTIONS DLGINIT
+BEGIN
+    IDC_C_LIGHTS, 0x403, 23, 0
+0x5c30, 0x316e, 0x6e5c, 0x5c32, 0x336e, 0x6e5c, 0x5c34, 0x356e, 0x6e5c, 
+0x5c36, 0x376e, "\000" 
+    0
+END
+
+#endif    // English (U.S.) resources
+/////////////////////////////////////////////////////////////////////////////
+
+
+
+#ifndef APSTUDIO_INVOKED
+/////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 3 resource.
+//
+
+
+/////////////////////////////////////////////////////////////////////////////
+#endif    // not APSTUDIO_INVOKED
+
