@@ -5,8 +5,12 @@
 A Win32 / OpenGL MDI editor for 3D B-spline camera paths: 3D, front, top
 and left views, path editing, sky dome/box, and .3ds/.obj scenery models.
 
-The original reworking is available at [https://www.sabdulkhabir.com/project_3.html](https://www.sabdulkhabir.com/project_3.html)
+The original Al's Spline Editor is available at [https://www.alsprogrammingresource.com/apps.html](https://www.alsprogrammingresource.com/apps.html)
+
+My original reworking is available at [https://www.sabdulkhabir.com/project_3.html](https://www.sabdulkhabir.com/project_3.html)
 <img width="1024" height="768" alt="spline_ed2" src="https://github.com/user-attachments/assets/cdad0fee-17d6-4be4-a0cc-6429cdb6cdc1" />
+
+This is a robot update of my original reworking.
 
 ------------------------------------------------------------------------
 Building
